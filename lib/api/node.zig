@@ -1022,3 +1022,175 @@ test "resolvePeer prefers live mesh adapter over static adapter" {
 
     _ = &live;
 }
+
+test "e2e two-node packet forwarding through route and session tables" {
+    const allocator = std.testing.allocator;
+
+    const peer_a = core.types.PeerId.init([_]u8{0xa1} ** core.types.peer_id_len);
+    const peer_b = core.types.PeerId.init([_]u8{0xb2} ** core.types.peer_id_len);
+
+    // Alpha: 10.42.0.0/24, routes to Beta at 10.42.1.0/24
+    const routes_a = try allocator.alloc(core.route_table.RouteEntry, 2);
+    defer allocator.free(routes_a);
+    routes_a[0] = .{
+        .prefix = try core.types.VinePrefix.parse("10.42.1.0/24"),
+        .peer_id = peer_b,
+        .session_id = .{ .value = 100 },
+        .epoch = core.types.MembershipEpoch.init(1),
+        .preference = .direct,
+    };
+    routes_a[1] = .{
+        .prefix = try core.types.VinePrefix.parse("10.42.0.0/24"),
+        .peer_id = peer_a,
+        .session_id = .{ .value = 0 },
+        .epoch = core.types.MembershipEpoch.init(1),
+        .preference = .direct,
+        .tombstone = true,
+    };
+
+    const sessions_a = try allocator.alloc(core.session_table.ActiveSession, 2);
+    defer allocator.free(sessions_a);
+    sessions_a[0] = .{
+        .peer_id = peer_b,
+        .session_id = .{ .value = 100 },
+        .preference = .direct,
+    };
+    sessions_a[1] = .{
+        .peer_id = peer_a,
+        .session_id = .{ .value = 0 },
+        .preference = .relay,
+    };
+
+    const memberships_a = try allocator.alloc(core.membership.PeerMembership, 2);
+    defer allocator.free(memberships_a);
+
+    var alpha = try Node.init(.{
+        .network_id = try core.types.NetworkId.init("e2e-net"),
+        .local_peer_id = peer_a,
+        .tun = .{
+            .local_address = core.types.VineAddress.init(.{ 10, 42, 0, 1 }),
+            .prefix_len = 24,
+        },
+    }, .{
+        .routes = routes_a,
+        .sessions = sessions_a,
+        .memberships = memberships_a,
+    });
+    alpha.start();
+    defer alpha.stop();
+
+    // Beta: 10.42.1.0/24, routes to Alpha at 10.42.0.0/24
+    const routes_b = try allocator.alloc(core.route_table.RouteEntry, 2);
+    defer allocator.free(routes_b);
+    routes_b[0] = .{
+        .prefix = try core.types.VinePrefix.parse("10.42.0.0/24"),
+        .peer_id = peer_a,
+        .session_id = .{ .value = 200 },
+        .epoch = core.types.MembershipEpoch.init(1),
+        .preference = .direct,
+    };
+    routes_b[1] = .{
+        .prefix = try core.types.VinePrefix.parse("10.42.1.0/24"),
+        .peer_id = peer_b,
+        .session_id = .{ .value = 0 },
+        .epoch = core.types.MembershipEpoch.init(1),
+        .preference = .direct,
+        .tombstone = true,
+    };
+
+    const sessions_b = try allocator.alloc(core.session_table.ActiveSession, 2);
+    defer allocator.free(sessions_b);
+    sessions_b[0] = .{
+        .peer_id = peer_a,
+        .session_id = .{ .value = 200 },
+        .preference = .direct,
+    };
+    sessions_b[1] = .{
+        .peer_id = peer_b,
+        .session_id = .{ .value = 0 },
+        .preference = .relay,
+    };
+
+    const memberships_b = try allocator.alloc(core.membership.PeerMembership, 2);
+    defer allocator.free(memberships_b);
+
+    var beta = try Node.init(.{
+        .network_id = try core.types.NetworkId.init("e2e-net"),
+        .local_peer_id = peer_b,
+        .tun = .{
+            .local_address = core.types.VineAddress.init(.{ 10, 42, 1, 1 }),
+            .prefix_len = 24,
+        },
+    }, .{
+        .routes = routes_b,
+        .sessions = sessions_b,
+        .memberships = memberships_b,
+    });
+    beta.start();
+    defer beta.stop();
+
+    // Construct an IPv4 packet from alpha (10.42.0.1) to beta (10.42.1.7)
+    var packet: [40]u8 = [_]u8{0} ** 40;
+    packet[0] = 0x45; // IPv4, IHL=5
+    packet[2] = 0x00; // total length high
+    packet[3] = 40; // total length low
+    // Source: 10.42.0.1
+    packet[12] = 10;
+    packet[13] = 42;
+    packet[14] = 0;
+    packet[15] = 1;
+    // Destination: 10.42.1.7
+    packet[16] = 10;
+    packet[17] = 42;
+    packet[18] = 1;
+    packet[19] = 7;
+
+    // Alpha's forwarder should find a route to 10.42.1.0/24 via peer_b
+    var fwd_a = core.forwarder.Forwarder{
+        .routes = &alpha.route_table,
+        .sessions = &alpha.session_table,
+        .tun = &alpha.tun,
+        .local_peer_id = peer_a,
+    };
+
+    const outbound = fwd_a.forwardOutbound(&packet);
+    try std.testing.expect(outbound != null);
+    try std.testing.expect(outbound.?.peer_id.eql(peer_b));
+    try std.testing.expectEqual(@as(u64, 100), outbound.?.session_id.value);
+
+    // Beta receives the packet inbound from peer_a
+    var fwd_b = core.forwarder.Forwarder{
+        .routes = &beta.route_table,
+        .sessions = &beta.session_table,
+        .tun = &beta.tun,
+        .local_peer_id = peer_b,
+    };
+
+    const delivered = fwd_b.forwardInbound(peer_a, &packet);
+    try std.testing.expect(delivered);
+
+    // Verify beta's TUN received the packet
+    try std.testing.expectEqualSlices(u8, &packet, beta.tun.tx_buffer);
+
+    // Verify the reverse path: beta -> alpha
+    var reverse_packet: [40]u8 = [_]u8{0} ** 40;
+    reverse_packet[0] = 0x45;
+    reverse_packet[3] = 40;
+    // Source: 10.42.1.7, Dest: 10.42.0.1
+    reverse_packet[12] = 10;
+    reverse_packet[13] = 42;
+    reverse_packet[14] = 1;
+    reverse_packet[15] = 7;
+    reverse_packet[16] = 10;
+    reverse_packet[17] = 42;
+    reverse_packet[18] = 0;
+    reverse_packet[19] = 1;
+
+    const reverse_outbound = fwd_b.forwardOutbound(&reverse_packet);
+    try std.testing.expect(reverse_outbound != null);
+    try std.testing.expect(reverse_outbound.?.peer_id.eql(peer_a));
+
+    const reverse_delivered = fwd_a.forwardInbound(peer_b, &reverse_packet);
+    try std.testing.expect(reverse_delivered);
+    try std.testing.expectEqualSlices(u8, &reverse_packet, alpha.tun.tx_buffer);
+}
