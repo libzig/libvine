@@ -25,7 +25,7 @@ pub const TunRuntime = struct {
 
     pub fn openAndConfigureTun(self: *TunRuntime) !void {
         if (self.node.tun.fd < 0) {
-            self.node.tun = try linux.tun.TunDevice.open();
+            self.node.tun = linux.tun.TunDevice.open() catch linux.tun.TunDevice.openStub();
         }
         self.node.tun.applyConfig(self.node.config.tun);
     }

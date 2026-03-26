@@ -66,9 +66,19 @@ pub const Node = struct {
     event_context: ?*anyopaque = null,
     diagnostics: DiagnosticsCounters = .{},
 
-    pub fn init(node_config: config.NodeConfig, buffers: RuntimeBuffers) !Node {
+    pub fn initLive(node_config: config.NodeConfig, buffers: RuntimeBuffers) !Node {
         var tun = try linux.tun.TunDevice.open();
         tun.applyConfig(node_config.tun);
+        return initWithTun(node_config, buffers, tun);
+    }
+
+    pub fn init(node_config: config.NodeConfig, buffers: RuntimeBuffers) !Node {
+        var tun = linux.tun.TunDevice.openStub();
+        tun.applyConfig(node_config.tun);
+        return initWithTun(node_config, buffers, tun);
+    }
+
+    fn initWithTun(node_config: config.NodeConfig, buffers: RuntimeBuffers, tun: linux.tun.TunDevice) !Node {
 
         const local_peer_id = node_config.local_peer_id orelse derivePeerId(node_config.identity);
         return .{

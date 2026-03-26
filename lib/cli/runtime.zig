@@ -68,7 +68,7 @@ pub fn runUp(args: []const []const u8, default_config_path: []const u8) !void {
     defer allocator.free(sessions);
     const memberships = try allocator.alloc(core.membership.PeerMembership, core.types.max_prefix_count);
     defer allocator.free(memberships);
-    var node = try api.node.Node.init(runtime_cfg.node_config, .{
+    var node = try api.node.Node.initLive(runtime_cfg.node_config, .{
         .routes = routes,
         .sessions = sessions,
         .memberships = memberships,
