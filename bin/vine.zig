@@ -49,7 +49,21 @@ pub fn main() !void {
         std.debug.print("Run 'vine help' for usage information\n", .{});
         std.process.exit(1);
     };
-    try dispatch(command, args[2..]);
+    dispatch(command, args[2..]) catch |err| {
+        if (asVineError(err)) |vine_err| {
+            const desc = libvine.common.error_mod.describe(vine_err);
+            std.debug.print("vine: {s}\n", .{desc});
+            std.process.exit(1);
+        }
+        return err;
+    };
+}
+
+fn asVineError(err: anyerror) ?libvine.common.error_mod.VineError {
+    inline for (@typeInfo(libvine.common.error_mod.VineError).error_set.?) |e| {
+        if (err == @field(anyerror, e.name)) return @field(libvine.common.error_mod.VineError, e.name);
+    }
+    return null;
 }
 
 fn isHelp(arg: []const u8) bool {
