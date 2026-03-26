@@ -58,6 +58,7 @@ pub const Node = struct {
     route_table: core.route_table.RouteTable,
     session_table: core.session_table.SessionTable,
     mesh: integration.libmesh_adapter.LibmeshAdapter = integration.libmesh_adapter.LibmeshAdapter.init(),
+    live_mesh: ?integration.live_mesh_adapter.LiveMeshAdapter = null,
     tun: linux.tun.TunDevice,
     running: bool = false,
     last_bootstrap: ?BootstrapResult = null,
@@ -96,6 +97,31 @@ pub const Node = struct {
             .session_table = core.session_table.SessionTable.init(buffers.sessions),
             .tun = tun,
         };
+    }
+
+    /// Resolve a peer by identity, trying the live mesh adapter first,
+    /// then falling back to the static mesh adapter.
+    pub fn resolvePeer(self: *Node, peer_id: core.types.PeerId) ?integration.libmesh_adapter.CandidatePeer {
+        if (self.live_mesh) |*live| {
+            if (live.resolvePeerByIdentity(peer_id)) |candidate| return candidate;
+        }
+        return self.mesh.resolvePeerByIdentity(peer_id);
+    }
+
+    /// Resolve reachability for a peer, trying live mesh first.
+    pub fn resolveReachability(self: *Node, peer_id: core.types.PeerId) ?integration.libmesh_adapter.ReachabilityPlan {
+        if (self.live_mesh) |*live| {
+            if (live.resolveReachability(peer_id)) |plan| return plan;
+        }
+        return self.mesh.resolveReachability(peer_id);
+    }
+
+    /// Open a session to a peer, trying live mesh first.
+    pub fn openMeshSession(self: *Node, peer_id: core.types.PeerId) ?integration.libmesh_adapter.SessionHandle {
+        if (self.live_mesh) |*live| {
+            if (live.openSession(peer_id)) |handle| return handle;
+        }
+        return self.mesh.openSession(peer_id);
     }
 
     pub fn start(self: *Node) void {
@@ -928,4 +954,71 @@ test "node debug snapshot exposes node state sessions and advertised prefixes" {
     try std.testing.expectEqual(@as(usize, 1), snapshot.session_table.sessions.len);
     try std.testing.expectEqual(@as(usize, 1), snapshot.advertised_prefixes.len);
     try std.testing.expect(snapshot.local_prefix.?.contains(core.types.VineAddress.init(.{ 10, 105, 0, 9 })));
+}
+
+test "resolvePeer prefers live mesh adapter over static adapter" {
+    const libmesh = @import("libmesh");
+    const allocator = std.testing.allocator;
+
+    var store = libmesh.discovery.store.InMemoryStore.init(allocator);
+    defer store.deinit();
+
+    const kp_remote = try libmesh.Foundation.KeyPair.fromSeed([_]u8{0xf1} ** 32);
+    const remote_node = libmesh.Foundation.NodeId.fromPublicKey(kp_remote.public_key);
+    const remote_peer_id = core.types.PeerId.init(remote_node.toBytes());
+
+    // Publish into the real store
+    const ep = libmesh.peer.endpoint.PublishedEndpoint{ .host = "10.0.0.99", .port = 4433 };
+    var record = libmesh.peer.peer_record.PeerRecord{
+        .node_id = remote_node,
+        .published_at_ms = 100,
+        .expires_at_ms = 5000,
+        .endpoints = &.{ep},
+        .relay_hints = &.{},
+    };
+    try record.sign(allocator, kp_remote);
+    try store.publish(record, kp_remote.public_key, 200);
+
+    const kp_local = try libmesh.Foundation.KeyPair.fromSeed([_]u8{0xf0} ** 32);
+
+    var live = integration.live_mesh_adapter.LiveMeshAdapter.init(allocator, &store, kp_local);
+
+    const routes = try allocator.alloc(core.route_table.RouteEntry, 4);
+    defer allocator.free(routes);
+    const sessions = try allocator.alloc(core.session_table.ActiveSession, 4);
+    defer allocator.free(sessions);
+    const memberships = try allocator.alloc(core.membership.PeerMembership, 4);
+    defer allocator.free(memberships);
+
+    var node = try Node.init(.{
+        .network_id = try core.types.NetworkId.init("test-live"),
+        .tun = .{
+            .local_address = core.types.VineAddress.init(.{ 10, 200, 0, 1 }),
+            .prefix_len = 24,
+        },
+    }, .{
+        .routes = routes,
+        .sessions = sessions,
+        .memberships = memberships,
+    });
+    node.live_mesh = live;
+
+    // resolvePeer should find the peer via live mesh
+    const candidate = node.resolvePeer(remote_peer_id);
+    try std.testing.expect(candidate != null);
+    try std.testing.expect(candidate.?.peer_id.eql(remote_peer_id));
+
+    // resolveReachability should return direct (has endpoints)
+    const plan = node.resolveReachability(remote_peer_id);
+    try std.testing.expect(plan != null);
+    try std.testing.expectEqual(
+        integration.libmesh_adapter.ReachabilityPlan.Mode.direct,
+        plan.?.mode(),
+    );
+
+    // Unknown peer should return null
+    const unknown = core.types.PeerId.init([_]u8{0xee} ** core.types.peer_id_len);
+    try std.testing.expect(node.resolvePeer(unknown) == null);
+
+    _ = &live;
 }
