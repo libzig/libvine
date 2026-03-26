@@ -444,3 +444,80 @@ test "daemon state file rejects duplicates unknown keys and missing phase" {
     try std.testing.expectError(error.InvalidStateFile, readStateFile(std.testing.allocator, unknown_path));
     try std.testing.expectError(error.InvalidStateFile, readStateFile(std.testing.allocator, missing_path));
 }
+
+test "daemon runtime full foreground start stop restart cycle" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+
+    const root = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    defer std.testing.allocator.free(root);
+    const pidfile = try std.fmt.allocPrint(std.testing.allocator, "{s}/vine.pid", .{root});
+    defer std.testing.allocator.free(pidfile);
+    const state = try std.fmt.allocPrint(std.testing.allocator, "{s}/vine.state", .{root});
+    defer std.testing.allocator.free(state);
+    const log_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/vine.log", .{root});
+    defer std.testing.allocator.free(log_path);
+    const config = try std.fmt.allocPrint(std.testing.allocator, "{s}/vine.toml", .{root});
+    defer std.testing.allocator.free(config);
+
+    var rt = Runtime{
+        .paths = .{
+            .pidfile_path = pidfile,
+            .state_path = state,
+            .log_path = log_path,
+        },
+    };
+
+    // Start
+    try std.testing.expectEqual(DaemonPhase.stopped, rt.phase);
+    try rt.runForeground(config);
+    try std.testing.expectEqual(DaemonPhase.running, rt.phase);
+    try std.testing.expectEqualStrings(config, rt.config_path.?);
+
+    // Snapshot while running
+    const snap = rt.snapshot();
+    try std.testing.expectEqual(DaemonPhase.running, snap.phase);
+
+    // Stop
+    try rt.stop();
+    try std.testing.expectEqual(DaemonPhase.stopped, rt.phase);
+    try std.testing.expectEqual(@as(?std.process.Child.Id, null), rt.pid);
+
+    // Restart
+    try rt.runForeground(config);
+    try std.testing.expectEqual(DaemonPhase.running, rt.phase);
+    try rt.stop();
+    try std.testing.expectEqual(DaemonPhase.stopped, rt.phase);
+}
+
+test "daemon runtime state persists across write and read" {
+    const allocator = std.testing.allocator;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+
+    const root = try tmp.dir.realpathAlloc(allocator, ".");
+    defer allocator.free(root);
+    const state_path = try std.fmt.allocPrint(allocator, "{s}/state.txt", .{root});
+    defer allocator.free(state_path);
+    const config = try std.fmt.allocPrint(allocator, "{s}/vine.toml", .{root});
+    defer allocator.free(config);
+
+    var rt = Runtime{
+        .paths = .{
+            .pidfile_path = try std.fmt.allocPrint(allocator, "{s}/pid", .{root}),
+            .state_path = state_path,
+            .log_path = try std.fmt.allocPrint(allocator, "{s}/log", .{root}),
+        },
+    };
+    defer allocator.free(rt.paths.pidfile_path);
+    defer allocator.free(rt.paths.log_path);
+
+    try rt.runForeground(config);
+    try rt.writeStateFile(allocator);
+
+    var snap = try readStateFile(allocator, state_path);
+    defer deinitSnapshot(allocator, &snap);
+    try std.testing.expectEqual(DaemonPhase.running, snap.phase);
+
+    try rt.stop();
+}
