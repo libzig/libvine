@@ -40,6 +40,24 @@ pub const RouteTable = struct {
         return VineError.RouteNotFound;
     }
 
+    pub fn insert(self: *RouteTable, entry: RouteEntry) VineError!void {
+        for (self.entries) |*existing| {
+            if (existing.tombstone) {
+                existing.* = entry;
+                return;
+            }
+        }
+        return VineError.RouteTableFull;
+    }
+
+    pub fn activeCount(self: RouteTable) usize {
+        var count: usize = 0;
+        for (self.entries) |entry| {
+            if (!entry.tombstone) count += 1;
+        }
+        return count;
+    }
+
     pub fn lookup(self: RouteTable, address: types.VineAddress) ?RouteEntry {
         var selected: ?RouteEntry = null;
         for (self.entries) |entry| {
@@ -196,6 +214,65 @@ test "route table stress handles overlapping updates" {
     const selected = table.lookup(try types.VineAddress.parse("10.100.0.7")).?;
     try std.testing.expect(selected.peer_id.eql(types.PeerId.init(.{8} ** types.peer_id_len)));
     try std.testing.expectEqual(RouteEntry.Preference.direct, selected.preference);
+}
+
+test "route table insert fills tombstone slots and rejects when full" {
+    var entries = [_]RouteEntry{
+        .{
+            .prefix = try types.VinePrefix.parse("10.0.4.0/24"),
+            .peer_id = types.PeerId.init(.{8} ** types.peer_id_len),
+            .session_id = types.SessionId.init(1),
+            .epoch = types.MembershipEpoch.init(1),
+            .preference = .direct,
+        },
+    };
+    var table = RouteTable.init(&entries);
+
+    // No tombstone slots — should fail
+    try std.testing.expectError(VineError.RouteTableFull, table.insert(.{
+        .prefix = try types.VinePrefix.parse("10.0.5.0/24"),
+        .peer_id = types.PeerId.init(.{9} ** types.peer_id_len),
+        .session_id = types.SessionId.init(2),
+        .epoch = types.MembershipEpoch.init(1),
+        .preference = .relay,
+    }));
+
+    // Withdraw to create a tombstone
+    try std.testing.expect(table.withdraw(try types.VinePrefix.parse("10.0.4.0/24")));
+
+    // Now insert should succeed
+    try table.insert(.{
+        .prefix = try types.VinePrefix.parse("10.0.5.0/24"),
+        .peer_id = types.PeerId.init(.{9} ** types.peer_id_len),
+        .session_id = types.SessionId.init(2),
+        .epoch = types.MembershipEpoch.init(1),
+        .preference = .relay,
+    });
+
+    try std.testing.expect(!entries[0].tombstone);
+    try std.testing.expect(entries[0].prefix.contains(try types.VineAddress.parse("10.0.5.1")));
+}
+
+test "route table activeCount tracks non-tombstone entries" {
+    var entries = [_]RouteEntry{
+        .{
+            .prefix = try types.VinePrefix.parse("10.0.6.0/24"),
+            .peer_id = types.PeerId.init(.{10} ** types.peer_id_len),
+            .session_id = types.SessionId.init(1),
+            .epoch = types.MembershipEpoch.init(1),
+            .preference = .direct,
+        },
+        .{
+            .prefix = try types.VinePrefix.parse("10.0.7.0/24"),
+            .peer_id = types.PeerId.init(.{11} ** types.peer_id_len),
+            .session_id = types.SessionId.init(2),
+            .epoch = types.MembershipEpoch.init(1),
+            .preference = .relay,
+            .tombstone = true,
+        },
+    };
+    const table = RouteTable.init(&entries);
+    try std.testing.expectEqual(@as(usize, 1), table.activeCount());
 }
 
 test "route table stress handles rapid withdraw and reinstall" {
