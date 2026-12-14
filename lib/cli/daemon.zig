@@ -30,12 +30,13 @@ fn handleRun(args: []const []const u8, default_config_path: []const u8, paths: D
 }
 
 fn handleStart(args: []const []const u8, default_config_path: []const u8, paths: DaemonCommandPaths) !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
     const config_path = try parseConfigPath(args, default_config_path);
-    const exe_path = try std.fs.selfExePathAlloc(allocator);
+    const io = std.Io.Threaded.global_single_threaded.io();
+    const exe_path = try std.process.executablePathAlloc(io, allocator);
     defer allocator.free(exe_path);
 
     var runtime = daemon_runtime.init(paths);
@@ -47,7 +48,7 @@ fn handleStart(args: []const []const u8, default_config_path: []const u8, paths:
 fn handleStop(args: []const []const u8, paths: DaemonCommandPaths) !void {
     if (args.len != 0) return error.InvalidArguments;
 
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -70,7 +71,7 @@ fn handleStop(args: []const []const u8, paths: DaemonCommandPaths) !void {
 fn handleStatus(args: []const []const u8, paths: DaemonCommandPaths) !void {
     if (args.len != 0) return error.InvalidArguments;
 
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -153,7 +154,7 @@ test "daemon status reads persisted runtime state" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const dir_path = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const dir_path = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(dir_path);
     const state_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/runtime.state", .{dir_path});
     defer std.testing.allocator.free(state_path);
@@ -176,7 +177,7 @@ test "daemon stop removes an existing pidfile" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const dir_path = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const dir_path = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(dir_path);
     const pidfile_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/vine.pid", .{dir_path});
     defer std.testing.allocator.free(pidfile_path);
@@ -195,14 +196,14 @@ test "daemon stop removes an existing pidfile" {
         .log_path = "/var/log/libvine/vine.log",
     });
 
-    try std.testing.expectError(error.FileNotFound, std.fs.openFileAbsolute(pidfile_path, .{}));
+    try std.testing.expectError(error.FileNotFound, std.Io.Dir.openFileAbsolute(std.testing.io, pidfile_path, .{}));
 }
 
 test "daemon lifecycle preserves status artifacts across start and stop phases" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const dir_path = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const dir_path = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(dir_path);
     const pidfile_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/run/vine.pid", .{dir_path});
     defer std.testing.allocator.free(pidfile_path);

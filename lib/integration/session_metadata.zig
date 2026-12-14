@@ -17,7 +17,7 @@ pub const SessionMetadata = struct {
 };
 
 pub fn encodeAlloc(allocator: std.mem.Allocator, metadata: SessionMetadata) VineError![]u8 {
-    var bytes = std.ArrayList(u8){};
+    var bytes: std.ArrayList(u8) = .empty;
     defer bytes.deinit(allocator);
 
     bytes.append(allocator, @intCast(metadata.network_id.encode().len)) catch return VineError.MessageTooLarge;

@@ -22,7 +22,7 @@ pub const StoredIdentity = struct {
 
 pub fn generate() !StoredIdentity {
     var seed: [32]u8 = undefined;
-    std.crypto.random.bytes(&seed);
+    std.Io.Threaded.global_single_threaded.io().random(&seed);
     return fromSeed(seed);
 }
 
@@ -78,14 +78,15 @@ pub fn writeFile(path: []const u8, stored: StoredIdentity) !void {
     const encoded = try encode(allocator, stored);
     defer allocator.free(encoded);
 
+    const io = std.Io.Threaded.global_single_threaded.io();
     try ensureParentDir(path);
-    const file = if (std.fs.path.isAbsolute(path))
-        try std.fs.createFileAbsolute(path, .{ .truncate = true, .mode = expected_file_mode })
+    const file = if (std.Io.Dir.path.isAbsolute(path))
+        try std.Io.Dir.createFileAbsolute(io, path, .{ .truncate = true, .permissions = .fromMode(expected_file_mode) })
     else
-        try std.fs.cwd().createFile(path, .{ .truncate = true, .mode = expected_file_mode });
-    defer file.close();
+        try std.Io.Dir.cwd().createFile(io, path, .{ .truncate = true, .permissions = .fromMode(expected_file_mode) });
+    defer file.close(io);
 
-    try file.writeAll(encoded);
+    try file.writeStreamingAll(io, encoded);
 }
 
 pub fn generateAndWrite(path: []const u8) !StoredIdentity {
@@ -95,19 +96,21 @@ pub fn generateAndWrite(path: []const u8) !StoredIdentity {
 }
 
 pub fn readFile(allocator: std.mem.Allocator, path: []const u8) StoreError!StoredIdentity {
-    const file = if (std.fs.path.isAbsolute(path))
-        std.fs.openFileAbsolute(path, .{}) catch |err| switch (err) {
+    const io = std.Io.Threaded.global_single_threaded.io();
+    const file = if (std.Io.Dir.path.isAbsolute(path))
+        std.Io.Dir.openFileAbsolute(io, path, .{}) catch |err| switch (err) {
             error.FileNotFound => return StoreError.MissingIdentityFile,
             else => return StoreError.InvalidIdentityFile,
         }
     else
-        std.fs.cwd().openFile(path, .{}) catch |err| switch (err) {
+        std.Io.Dir.cwd().openFile(io, path, .{}) catch |err| switch (err) {
             error.FileNotFound => return StoreError.MissingIdentityFile,
             else => return StoreError.InvalidIdentityFile,
         };
-    defer file.close();
+    defer file.close(io);
 
-    const data = file.readToEndAlloc(allocator, 4096) catch return StoreError.InvalidIdentityFile;
+    var reader = file.reader(io, &.{});
+    const data = reader.interface.allocRemaining(allocator, .limited(4096)) catch return StoreError.InvalidIdentityFile;
     defer allocator.free(data);
     return decode(data);
 }
@@ -127,21 +130,22 @@ fn parseHex32(text: []const u8) StoreError![32]u8 {
 }
 
 fn ensureParentDir(path: []const u8) !void {
-    const dirname = std.fs.path.dirname(path) orelse return;
+    const dirname = std.Io.Dir.path.dirname(path) orelse return;
     if (dirname.len == 0) return;
 
-    if (std.fs.path.isAbsolute(path)) {
-        var root = try std.fs.openDirAbsolute("/", .{});
-        defer root.close();
-        try root.makePath(dirname[1..]);
+    const io = std.Io.Threaded.global_single_threaded.io();
+    if (std.Io.Dir.path.isAbsolute(path)) {
+        var root = try std.Io.Dir.openDirAbsolute(io, "/", .{});
+        defer root.close(io);
+        try root.createDirPath(io, dirname[1..]);
     } else {
-        try std.fs.cwd().makePath(dirname);
+        try std.Io.Dir.cwd().createDirPath(io, dirname);
     }
 }
 
 test "identity store encodes and decodes persisted seed identity" {
     const allocator = std.testing.allocator;
-    const stored = try fromSeed([_]u8{0x11} ** 32);
+    const stored = try fromSeed(@splat(0x11));
     const encoded = try encode(allocator, stored);
     defer allocator.free(encoded);
 
@@ -153,7 +157,7 @@ test "identity store encodes and decodes persisted seed identity" {
 
 test "identity store serialized format and permission expectations stay stable" {
     const allocator = std.testing.allocator;
-    const stored = try fromSeed([_]u8{0x22} ** 32);
+    const stored = try fromSeed(@splat(0x22));
     const encoded = try encode(allocator, stored);
     defer allocator.free(encoded);
 
@@ -170,7 +174,7 @@ test "identity store writes generated identities to disk" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const tmp_path = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const tmp_path = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(tmp_path);
     const full_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/state/identity.txt", .{tmp_path});
     defer std.testing.allocator.free(full_path);
@@ -178,11 +182,12 @@ test "identity store writes generated identities to disk" {
     const stored = try generateAndWrite(full_path);
     _ = stored;
 
-    var file = try tmp.dir.openFile("state/identity.txt", .{});
-    defer file.close();
+    var file = try tmp.dir.openFile(std.testing.io, "state/identity.txt", .{});
+    defer file.close(std.testing.io);
 
     var buffer: [512]u8 = undefined;
-    const len = try file.readAll(&buffer);
+    var reader = file.reader(std.testing.io, &.{});
+    const len = try reader.interface.readSliceShort(&buffer);
     try std.testing.expect(std.mem.indexOf(u8, buffer[0..len], file_magic) != null);
 }
 
@@ -192,8 +197,8 @@ test "identity store rejects missing and malformed files" {
 
     try std.testing.expectError(StoreError.MissingIdentityFile, readFile(std.testing.allocator, "does-not-exist.identity"));
 
-    try tmp.dir.writeFile(.{ .sub_path = "bad.identity", .data = "format=wrong\nseed=oops\n" });
-    const tmp_path = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "bad.identity", .data = "format=wrong\nseed=oops\n" });
+    const tmp_path = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(tmp_path);
     const full_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/bad.identity", .{tmp_path});
     defer std.testing.allocator.free(full_path);
@@ -205,12 +210,12 @@ test "identity store binds peer id directly from persisted libself material" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const tmp_path = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const tmp_path = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(tmp_path);
     const full_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/identity.txt", .{tmp_path});
     defer std.testing.allocator.free(full_path);
 
-    const stored = try fromSeed([_]u8{0x33} ** 32);
+    const stored = try fromSeed(@splat(0x33));
     try writeFile(full_path, stored);
 
     const bound = try loadBoundIdentity(std.testing.allocator, full_path);
@@ -222,7 +227,7 @@ test "identity lifecycle keeps peer id and fingerprint stable across reload" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const tmp_path = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const tmp_path = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(tmp_path);
     const full_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/stable.identity", .{tmp_path});
     defer std.testing.allocator.free(full_path);

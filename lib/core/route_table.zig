@@ -86,14 +86,14 @@ test "route table prefers direct routes during lookup" {
     var entries = [_]RouteEntry{
         .{
             .prefix = try types.VinePrefix.parse("10.0.0.0/24"),
-            .peer_id = types.PeerId.init(.{1} ** types.peer_id_len),
+            .peer_id = types.PeerId.init(@splat(1)),
             .session_id = types.SessionId.init(1),
             .epoch = types.MembershipEpoch.init(1),
             .preference = .relay,
         },
         .{
             .prefix = try types.VinePrefix.parse("10.0.0.0/24"),
-            .peer_id = types.PeerId.init(.{2} ** types.peer_id_len),
+            .peer_id = types.PeerId.init(@splat(2)),
             .session_id = types.SessionId.init(2),
             .epoch = types.MembershipEpoch.init(1),
             .preference = .direct,
@@ -103,14 +103,14 @@ test "route table prefers direct routes during lookup" {
 
     const selected = table.lookup(try types.VineAddress.parse("10.0.0.42")).?;
     try std.testing.expectEqual(RouteEntry.Preference.direct, selected.preference);
-    try std.testing.expect(selected.peer_id.eql(types.PeerId.init(.{2} ** types.peer_id_len)));
+    try std.testing.expect(selected.peer_id.eql(types.PeerId.init(@splat(2))));
 }
 
 test "route table rejects stale epochs and generations" {
     var entries = [_]RouteEntry{
         .{
             .prefix = try types.VinePrefix.parse("10.0.1.0/24"),
-            .peer_id = types.PeerId.init(.{3} ** types.peer_id_len),
+            .peer_id = types.PeerId.init(@splat(3)),
             .session_id = types.SessionId.init(1),
             .epoch = types.MembershipEpoch.init(5),
             .preference = .direct,
@@ -121,7 +121,7 @@ test "route table rejects stale epochs and generations" {
 
     try std.testing.expectError(VineError.RouteConflict, table.upsert(.{
         .prefix = try types.VinePrefix.parse("10.0.1.0/24"),
-        .peer_id = types.PeerId.init(.{4} ** types.peer_id_len),
+        .peer_id = types.PeerId.init(@splat(4)),
         .session_id = types.SessionId.init(2),
         .epoch = types.MembershipEpoch.init(4),
         .preference = .relay,
@@ -133,7 +133,7 @@ test "route table withdraw marks tombstones" {
     var entries = [_]RouteEntry{
         .{
             .prefix = try types.VinePrefix.parse("10.0.2.0/24"),
-            .peer_id = types.PeerId.init(.{5} ** types.peer_id_len),
+            .peer_id = types.PeerId.init(@splat(5)),
             .session_id = types.SessionId.init(3),
             .epoch = types.MembershipEpoch.init(2),
             .preference = .direct_after_signaling,
@@ -150,7 +150,7 @@ test "route table updates matching prefixes" {
     var entries = [_]RouteEntry{
         .{
             .prefix = try types.VinePrefix.parse("10.0.3.0/24"),
-            .peer_id = types.PeerId.init(.{6} ** types.peer_id_len),
+            .peer_id = types.PeerId.init(@splat(6)),
             .session_id = types.SessionId.init(4),
             .epoch = types.MembershipEpoch.init(1),
             .preference = .relay,
@@ -161,7 +161,7 @@ test "route table updates matching prefixes" {
 
     try table.upsert(.{
         .prefix = try types.VinePrefix.parse("10.0.3.0/24"),
-        .peer_id = types.PeerId.init(.{7} ** types.peer_id_len),
+        .peer_id = types.PeerId.init(@splat(7)),
         .session_id = types.SessionId.init(5),
         .epoch = types.MembershipEpoch.init(2),
         .preference = .direct_after_signaling,
@@ -169,7 +169,7 @@ test "route table updates matching prefixes" {
     });
 
     const selected = table.lookup(try types.VineAddress.parse("10.0.3.7")).?;
-    try std.testing.expect(selected.peer_id.eql(types.PeerId.init(.{7} ** types.peer_id_len)));
+    try std.testing.expect(selected.peer_id.eql(types.PeerId.init(@splat(7))));
     try std.testing.expectEqual(RouteEntry.Preference.direct_after_signaling, selected.preference);
 }
 
@@ -177,7 +177,7 @@ test "route table stress handles overlapping updates" {
     var entries = [_]RouteEntry{
         .{
             .prefix = try types.VinePrefix.parse("10.100.0.0/24"),
-            .peer_id = types.PeerId.init(.{1} ** types.peer_id_len),
+            .peer_id = types.PeerId.init(@splat(1)),
             .session_id = types.SessionId.init(10),
             .epoch = types.MembershipEpoch.init(1),
             .preference = .relay,
@@ -185,7 +185,7 @@ test "route table stress handles overlapping updates" {
         },
         .{
             .prefix = try types.VinePrefix.parse("10.100.0.0/24"),
-            .peer_id = types.PeerId.init(.{2} ** types.peer_id_len),
+            .peer_id = types.PeerId.init(@splat(2)),
             .session_id = types.SessionId.init(11),
             .epoch = types.MembershipEpoch.init(1),
             .preference = .direct,
@@ -196,7 +196,7 @@ test "route table stress handles overlapping updates" {
 
     try table.upsert(.{
         .prefix = try types.VinePrefix.parse("10.100.0.0/24"),
-        .peer_id = types.PeerId.init(.{9} ** types.peer_id_len),
+        .peer_id = types.PeerId.init(@splat(9)),
         .session_id = types.SessionId.init(12),
         .epoch = types.MembershipEpoch.init(2),
         .preference = .direct_after_signaling,
@@ -204,7 +204,7 @@ test "route table stress handles overlapping updates" {
     });
     try table.upsert(.{
         .prefix = try types.VinePrefix.parse("10.100.0.0/24"),
-        .peer_id = types.PeerId.init(.{8} ** types.peer_id_len),
+        .peer_id = types.PeerId.init(@splat(8)),
         .session_id = types.SessionId.init(13),
         .epoch = types.MembershipEpoch.init(3),
         .preference = .direct,
@@ -212,7 +212,7 @@ test "route table stress handles overlapping updates" {
     });
 
     const selected = table.lookup(try types.VineAddress.parse("10.100.0.7")).?;
-    try std.testing.expect(selected.peer_id.eql(types.PeerId.init(.{8} ** types.peer_id_len)));
+    try std.testing.expect(selected.peer_id.eql(types.PeerId.init(@splat(8))));
     try std.testing.expectEqual(RouteEntry.Preference.direct, selected.preference);
 }
 
@@ -220,7 +220,7 @@ test "route table insert fills tombstone slots and rejects when full" {
     var entries = [_]RouteEntry{
         .{
             .prefix = try types.VinePrefix.parse("10.0.4.0/24"),
-            .peer_id = types.PeerId.init(.{8} ** types.peer_id_len),
+            .peer_id = types.PeerId.init(@splat(8)),
             .session_id = types.SessionId.init(1),
             .epoch = types.MembershipEpoch.init(1),
             .preference = .direct,
@@ -231,7 +231,7 @@ test "route table insert fills tombstone slots and rejects when full" {
     // No tombstone slots — should fail
     try std.testing.expectError(VineError.RouteTableFull, table.insert(.{
         .prefix = try types.VinePrefix.parse("10.0.5.0/24"),
-        .peer_id = types.PeerId.init(.{9} ** types.peer_id_len),
+        .peer_id = types.PeerId.init(@splat(9)),
         .session_id = types.SessionId.init(2),
         .epoch = types.MembershipEpoch.init(1),
         .preference = .relay,
@@ -243,7 +243,7 @@ test "route table insert fills tombstone slots and rejects when full" {
     // Now insert should succeed
     try table.insert(.{
         .prefix = try types.VinePrefix.parse("10.0.5.0/24"),
-        .peer_id = types.PeerId.init(.{9} ** types.peer_id_len),
+        .peer_id = types.PeerId.init(@splat(9)),
         .session_id = types.SessionId.init(2),
         .epoch = types.MembershipEpoch.init(1),
         .preference = .relay,
@@ -257,14 +257,14 @@ test "route table activeCount tracks non-tombstone entries" {
     var entries = [_]RouteEntry{
         .{
             .prefix = try types.VinePrefix.parse("10.0.6.0/24"),
-            .peer_id = types.PeerId.init(.{10} ** types.peer_id_len),
+            .peer_id = types.PeerId.init(@splat(10)),
             .session_id = types.SessionId.init(1),
             .epoch = types.MembershipEpoch.init(1),
             .preference = .direct,
         },
         .{
             .prefix = try types.VinePrefix.parse("10.0.7.0/24"),
-            .peer_id = types.PeerId.init(.{11} ** types.peer_id_len),
+            .peer_id = types.PeerId.init(@splat(11)),
             .session_id = types.SessionId.init(2),
             .epoch = types.MembershipEpoch.init(1),
             .preference = .relay,
@@ -279,7 +279,7 @@ test "route table stress handles rapid withdraw and reinstall" {
     var entries = [_]RouteEntry{
         .{
             .prefix = try types.VinePrefix.parse("10.101.0.0/24"),
-            .peer_id = types.PeerId.init(.{3} ** types.peer_id_len),
+            .peer_id = types.PeerId.init(@splat(3)),
             .session_id = types.SessionId.init(20),
             .epoch = types.MembershipEpoch.init(1),
             .preference = .direct,
@@ -295,7 +295,7 @@ test "route table stress handles rapid withdraw and reinstall" {
 
         try table.upsert(.{
             .prefix = prefix,
-            .peer_id = types.PeerId.init(.{4} ** types.peer_id_len),
+            .peer_id = types.PeerId.init(@splat(4)),
             .session_id = types.SessionId.init(@as(u64, 30) + generation),
             .epoch = types.MembershipEpoch.init(@as(u64, 2) + generation),
             .preference = .direct_after_signaling,

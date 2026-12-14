@@ -110,8 +110,8 @@ test "LiveMeshAdapter publishes and resolves peers via real libmesh store" {
     var store = InMemoryStore.init(allocator);
     defer store.deinit();
 
-    const kp_local = try KeyPair.fromSeed([_]u8{0xe1} ** 32);
-    const kp_remote = try KeyPair.fromSeed([_]u8{0xe2} ** 32);
+    const kp_local = try KeyPair.fromSeed(@splat(0xe1));
+    const kp_remote = try KeyPair.fromSeed(@splat(0xe2));
 
     var adapter = LiveMeshAdapter.init(allocator, &store, kp_local);
 
@@ -149,10 +149,10 @@ test "LiveMeshAdapter returns null for unknown peers" {
     var store = InMemoryStore.init(allocator);
     defer store.deinit();
 
-    const kp = try KeyPair.fromSeed([_]u8{0xe3} ** 32);
+    const kp = try KeyPair.fromSeed(@splat(0xe3));
     var adapter = LiveMeshAdapter.init(allocator, &store, kp);
 
-    const unknown_id = types.PeerId.init([_]u8{0xff} ** types.peer_id_len);
+    const unknown_id = types.PeerId.init(@splat(0xff));
     try std.testing.expect(adapter.resolvePeerByIdentity(unknown_id) == null);
     try std.testing.expect(adapter.resolveReachability(unknown_id) == null);
     try std.testing.expect(adapter.openSession(unknown_id) == null);
@@ -164,8 +164,8 @@ test "LiveMeshAdapter opens sessions with incrementing IDs" {
     var store = InMemoryStore.init(allocator);
     defer store.deinit();
 
-    const kp_local = try KeyPair.fromSeed([_]u8{0xe4} ** 32);
-    const kp_remote = try KeyPair.fromSeed([_]u8{0xe5} ** 32);
+    const kp_local = try KeyPair.fromSeed(@splat(0xe4));
+    const kp_remote = try KeyPair.fromSeed(@splat(0xe5));
 
     var adapter = LiveMeshAdapter.init(allocator, &store, kp_local);
 
@@ -194,8 +194,8 @@ test "LiveMeshAdapter resolves relay plan when no direct endpoints" {
     var store = InMemoryStore.init(allocator);
     defer store.deinit();
 
-    const kp_local = try KeyPair.fromSeed([_]u8{0xe6} ** 32);
-    const kp_remote = try KeyPair.fromSeed([_]u8{0xe7} ** 32);
+    const kp_local = try KeyPair.fromSeed(@splat(0xe6));
+    const kp_remote = try KeyPair.fromSeed(@splat(0xe7));
 
     var adapter = LiveMeshAdapter.init(allocator, &store, kp_local);
 

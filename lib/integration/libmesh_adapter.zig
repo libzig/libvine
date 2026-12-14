@@ -92,9 +92,9 @@ pub const LibmeshAdapter = struct {
 };
 
 test "libmesh adapter resolves direct, signaling, and relay plans" {
-    const node_direct = libmesh.Foundation.NodeId.fromPublicKey([_]u8{0x10} ** 32);
-    const node_signaling = libmesh.Foundation.NodeId.fromPublicKey([_]u8{0x20} ** 32);
-    const node_relay = libmesh.Foundation.NodeId.fromPublicKey([_]u8{0x30} ** 32);
+    const node_direct = libmesh.Foundation.NodeId.fromPublicKey(@splat(0x10));
+    const node_signaling = libmesh.Foundation.NodeId.fromPublicKey(@splat(0x20));
+    const node_relay = libmesh.Foundation.NodeId.fromPublicKey(@splat(0x30));
 
     const direct_peer = CandidatePeer{
         .peer_id = types.PeerId.init(node_direct.toBytes()),
@@ -134,7 +134,7 @@ test "libmesh adapter resolves direct, signaling, and relay plans" {
 }
 
 test "libmesh adapter opens sessions from reachability plans" {
-    const node_relay = libmesh.Foundation.NodeId.fromPublicKey([_]u8{0x44} ** 32);
+    const node_relay = libmesh.Foundation.NodeId.fromPublicKey(@splat(0x44));
     const relay_peer = CandidatePeer{
         .peer_id = types.PeerId.init(node_relay.toBytes()),
         .node_id = node_relay,

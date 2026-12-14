@@ -81,12 +81,12 @@ pub const SessionTable = struct {
 test "session table indexes, promotion, and relay fallback work" {
     var sessions = [_]ActiveSession{
         .{
-            .peer_id = types.PeerId.init(.{1} ** types.peer_id_len),
+            .peer_id = types.PeerId.init(@splat(1)),
             .session_id = .{ .value = 1 },
             .preference = .relay,
         },
         .{
-            .peer_id = types.PeerId.init(.{1} ** types.peer_id_len),
+            .peer_id = types.PeerId.init(@splat(1)),
             .session_id = .{ .value = 2 },
             .preference = .direct,
         },
@@ -94,19 +94,19 @@ test "session table indexes, promotion, and relay fallback work" {
     var table = SessionTable.init(&sessions);
 
     try @import("std").testing.expectEqual(@as(u64, 1), table.bySessionId(.{ .value = 1 }).?.session_id.value);
-    try @import("std").testing.expectEqual(route_table.RouteEntry.Preference.direct, table.preferredForPeer(types.PeerId.init(.{1} ** types.peer_id_len)).?.preference);
+    try @import("std").testing.expectEqual(route_table.RouteEntry.Preference.direct, table.preferredForPeer(types.PeerId.init(@splat(1))).?.preference);
 
     try @import("std").testing.expect(table.promote(.{
-        .peer_id = types.PeerId.init(.{1} ** types.peer_id_len),
+        .peer_id = types.PeerId.init(@splat(1)),
         .session_id = .{ .value = 3 },
         .preference = .direct,
     }));
-    try @import("std").testing.expectEqual(@as(u64, 3), table.preferredForPeer(types.PeerId.init(.{1} ** types.peer_id_len)).?.session_id.value);
-    try @import("std").testing.expectEqual(@as(u64, 1), table.fallbackToRelay(types.PeerId.init(.{1} ** types.peer_id_len)).?.session_id.value);
+    try @import("std").testing.expectEqual(@as(u64, 3), table.preferredForPeer(types.PeerId.init(@splat(1))).?.session_id.value);
+    try @import("std").testing.expectEqual(@as(u64, 1), table.fallbackToRelay(types.PeerId.init(@splat(1))).?.session_id.value);
 }
 
 test "session table churn preserves direct preference and relay fallback" {
-    const peer = types.PeerId.init(.{0x66} ** types.peer_id_len);
+    const peer = types.PeerId.init(@splat(0x66));
     var sessions = [_]ActiveSession{
         .{
             .peer_id = peer,

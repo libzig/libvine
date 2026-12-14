@@ -2,7 +2,7 @@ const std = @import("std");
 const libvine = @import("libvine");
 
 pub fn main() !void {
-    const peer_b = libvine.core.types.PeerId.init(.{0x33} ** libvine.core.types.peer_id_len);
+    const peer_b = libvine.core.types.PeerId.init(@splat(0x33));
 
     var routes = [_]libvine.core.route_table.RouteEntry{
         .{
@@ -25,7 +25,7 @@ pub fn main() !void {
     var node = try libvine.api.node.Node.init(.{
         .network_id = try libvine.core.types.NetworkId.init("demo"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', 'p', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', 'p', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = libvine.core.types.VineAddress.init(.{ 10, 79, 0, 1 }),
             .prefix_len = 24,
         },
@@ -42,7 +42,7 @@ pub fn main() !void {
         0x40, 0x00, 0x00, 0x00,
         10, 79, 0, 1,
         10, 80, 0, 42,
-    } ++ ([_]u8{0} ** 4);
+    } ++ @as([4]u8, @splat(0));
 
     const forwarder = libvine.core.forwarder.Forwarder{
         .routes = &node.route_table,

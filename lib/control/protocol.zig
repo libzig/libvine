@@ -85,7 +85,7 @@ pub const ValidationContext = struct {
 };
 
 pub fn encodeAlloc(allocator: std.mem.Allocator, message: Message) VineError![]u8 {
-    var bytes = std.ArrayList(u8){};
+    var bytes: std.ArrayList(u8) = .empty;
     defer bytes.deinit(allocator);
 
     bytes.append(allocator, @intFromEnum(message)) catch return VineError.MessageTooLarge;
@@ -141,7 +141,7 @@ pub fn decode(data: []const u8) VineError!Message {
     if (data.len < 5 or data.len > max_message_len) return VineError.InvalidControlMessage;
 
     var cursor: usize = 0;
-    const tag = std.meta.intToEnum(MessageTag, data[cursor]) catch return VineError.InvalidControlMessage;
+    const tag = std.enums.fromInt(MessageTag, data[cursor]) orelse return VineError.InvalidControlMessage;
     cursor += 1;
 
     if (try readU16(data, &cursor) != protocol_version_major) return VineError.VersionMismatch;
@@ -336,7 +336,7 @@ fn readPrefix(data: []const u8, cursor: *usize) VineError!types.VinePrefix {
 test "control protocol round trips all message variants" {
     const allocator = std.testing.allocator;
     const network_id = try types.NetworkId.init("devnet");
-    const peer_id = types.PeerId.init(.{0x11} ** types.peer_id_len);
+    const peer_id = types.PeerId.init(@splat(0x11));
     const prefix = try types.VinePrefix.parse("10.42.0.0/24");
 
     const messages = [_]Message{
@@ -425,7 +425,7 @@ test "control protocol rejects malformed payloads and mismatches" {
     const allocator = std.testing.allocator;
     const network_id = try types.NetworkId.init("devnet");
     const wrong_network = try types.NetworkId.init("othernet");
-    const peer_id = types.PeerId.init(.{0x22} ** types.peer_id_len);
+    const peer_id = types.PeerId.init(@splat(0x22));
 
     const hello = Message{ .hello = .{
         .network_id = network_id,
@@ -458,7 +458,7 @@ test "control protocol rejects malformed payloads and mismatches" {
     } };
     try std.testing.expectError(VineError.PeerMismatch, validate(route_update, .{
         .network_id = network_id,
-        .peer_id = types.PeerId.init(.{0x33} ** types.peer_id_len),
+        .peer_id = types.PeerId.init(@splat(0x33)),
     }));
 }
 

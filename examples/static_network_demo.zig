@@ -13,12 +13,12 @@ pub fn main() !void {
     var node_a = try libvine.api.node.Node.init(.{
         .network_id = try libvine.core.types.NetworkId.init("demo"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', 'a', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', 'a', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = libvine.core.types.VineAddress.init(.{ 10, 70, 0, 1 }),
             .prefix_len = 24,
         },
         .bootstrap_peers = &.{.{
-            .peer_id = libvine.core.types.PeerId.init(.{0x22} ** libvine.core.types.peer_id_len),
+            .peer_id = libvine.core.types.PeerId.init(@splat(0x22)),
             .address = "static://node-b",
         }},
     }, .{
@@ -30,7 +30,7 @@ pub fn main() !void {
     var node_b = try libvine.api.node.Node.init(.{
         .network_id = try libvine.core.types.NetworkId.init("demo"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', 'b', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', 'b', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = libvine.core.types.VineAddress.init(.{ 10, 71, 0, 1 }),
             .prefix_len = 24,
         },

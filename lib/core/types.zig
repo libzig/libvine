@@ -9,7 +9,7 @@ pub const max_prefix_count: usize = 256;
 pub const max_route_table_entries: usize = 1024;
 
 pub const NetworkId = struct {
-    bytes: [max_network_id_len]u8 = [_]u8{0} ** max_network_id_len,
+    bytes: [max_network_id_len]u8 = @splat(0),
     len: u8 = 0,
 
     pub fn init(value: []const u8) VineError!NetworkId {
@@ -228,7 +228,7 @@ test "VinePrefix parses normalizes and contains addresses" {
 }
 
 test "PeerId validates byte length and formatting" {
-    const bytes = [_]u8{0xaa} ** peer_id_len;
+    const bytes: [peer_id_len]u8 = @splat(0xaa);
     const peer = PeerId.init(bytes);
     const decoded = try PeerId.decode(&bytes);
 

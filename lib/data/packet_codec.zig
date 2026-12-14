@@ -29,7 +29,7 @@ fn validatePacket(packet: []const u8) VineError!void {
 
 test "packet codec accepts IPv4 payloads and rejects invalid versions" {
     const allocator = std.testing.allocator;
-    const packet = [_]u8{ 0x45, 0x00, 0x00, 0x14 } ++ ([_]u8{0} ** 16);
+    const packet = [_]u8{ 0x45, 0x00, 0x00, 0x14 } ++ @as([16]u8, @splat(0));
     const encoded = try encodeAlloc(allocator, &packet);
     defer allocator.free(encoded);
 
@@ -65,12 +65,12 @@ test "packet codec fuzz-style mutations reject malformed data payloads" {
 }
 
 test "packet codec rejects invalid ihl and total length combinations" {
-    const short_header = [_]u8{ 0x44, 0x00, 0x00, 0x14 } ++ ([_]u8{0} ** 16);
+    const short_header = [_]u8{ 0x44, 0x00, 0x00, 0x14 } ++ @as([16]u8, @splat(0));
     try std.testing.expectError(VineError.ParseFailure, decode(&short_header));
 
-    const oversized_total = [_]u8{ 0x45, 0x00, 0x00, 0x40 } ++ ([_]u8{0} ** 16);
+    const oversized_total = [_]u8{ 0x45, 0x00, 0x00, 0x40 } ++ @as([16]u8, @splat(0));
     try std.testing.expectError(VineError.ParseFailure, decode(&oversized_total));
 
-    const undersized_total = [_]u8{ 0x46, 0x00, 0x00, 0x14 } ++ ([_]u8{0} ** 20);
+    const undersized_total = [_]u8{ 0x46, 0x00, 0x00, 0x14 } ++ @as([20]u8, @splat(0));
     try std.testing.expectError(VineError.ParseFailure, decode(&undersized_total));
 }

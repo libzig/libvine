@@ -26,13 +26,18 @@ const Command = enum {
     diagnostics,
 };
 
-pub fn main() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+pub fn main(init: std.process.Init.Minimal) !void {
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
-    const args = try std.process.argsAlloc(allocator);
-    defer std.process.argsFree(allocator, args);
+    var arg_list: std.ArrayList([]const u8) = .empty;
+    defer arg_list.deinit(allocator);
+    var iter = std.process.Args.Iterator.init(init.args);
+    while (iter.next()) |arg| {
+        try arg_list.append(allocator, arg);
+    }
+    const args = arg_list.items;
 
     if (args.len <= 1 or isHelp(args[1])) {
         try printHelp();
@@ -60,8 +65,8 @@ pub fn main() !void {
 }
 
 fn asVineError(err: anyerror) ?libvine.common.error_mod.VineError {
-    inline for (@typeInfo(libvine.common.error_mod.VineError).error_set.?) |e| {
-        if (err == @field(anyerror, e.name)) return @field(libvine.common.error_mod.VineError, e.name);
+    inline for (@typeInfo(libvine.common.error_mod.VineError).error_set.error_names.?) |name| {
+        if (err == @field(anyerror, name)) return @field(libvine.common.error_mod.VineError, name);
     }
     return null;
 }

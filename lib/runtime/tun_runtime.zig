@@ -151,7 +151,7 @@ test "tun runtime captures node and route installation storage" {
     var node = try api.node.Node.init(.{
         .network_id = try core.types.NetworkId.init("home-net"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '0', 0 } ++ ([_]u8{0} ** 10),
+            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '0', 0 } ++ @as([10]u8, @splat(0)),
             .local_address = try core.types.VineAddress.parse("10.42.0.1"),
             .prefix_len = 24,
             .mtu = 1400,
@@ -178,7 +178,7 @@ test "tun runtime opens and configures tun from node config" {
     var node = try api.node.Node.init(.{
         .network_id = try core.types.NetworkId.init("home-net"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '1', 0 } ++ ([_]u8{0} ** 10),
+            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '1', 0 } ++ @as([10]u8, @splat(0)),
             .local_address = try core.types.VineAddress.parse("10.42.0.2"),
             .prefix_len = 24,
             .mtu = 1420,
@@ -215,7 +215,7 @@ test "tun runtime installs local routes for configured remote prefixes" {
     var node = try api.node.Node.init(.{
         .network_id = try core.types.NetworkId.init("home-net"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '2', 0 } ++ ([_]u8{0} ** 10),
+            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '2', 0 } ++ @as([10]u8, @splat(0)),
             .local_address = try core.types.VineAddress.parse("10.42.0.1"),
             .prefix_len = 24,
             .mtu = 1400,
@@ -229,11 +229,11 @@ test "tun runtime installs local routes for configured remote prefixes" {
 
     const peers = [_]enrollment.EnrollmentState.EnrolledPeer{
         .{
-            .peer_id = core.types.PeerId.init(.{0x11} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x11)),
             .prefix = try core.types.VinePrefix.parse("10.42.1.0/24"),
         },
         .{
-            .peer_id = core.types.PeerId.init(.{0x22} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x22)),
             .prefix = try core.types.VinePrefix.parse("10.42.2.0/24"),
             .relay_capable = true,
         },
@@ -252,7 +252,7 @@ test "tun runtime reads packets from tun and routes by overlay destination" {
     var routes = [_]core.route_table.RouteEntry{
         .{
             .prefix = try core.types.VinePrefix.parse("10.42.9.0/24"),
-            .peer_id = core.types.PeerId.init(.{0x33} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x33)),
             .session_id = null,
             .epoch = .{ .value = 1 },
             .preference = .relay,
@@ -265,7 +265,7 @@ test "tun runtime reads packets from tun and routes by overlay destination" {
     var node = try api.node.Node.init(.{
         .network_id = try core.types.NetworkId.init("home-net"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '3', 0 } ++ ([_]u8{0} ** 10),
+            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '3', 0 } ++ @as([10]u8, @splat(0)),
             .local_address = try core.types.VineAddress.parse("10.42.0.1"),
             .prefix_len = 24,
             .mtu = 1400,
@@ -282,17 +282,17 @@ test "tun runtime reads packets from tun and routes by overlay destination" {
         0x40, 0x00, 0x00, 0x00,
         10, 42, 0, 1,
         10, 42, 9, 7,
-    } ++ ([_]u8{0} ** 4);
+    } ++ @as([4]u8, @splat(0));
     runtime.node.tun.loadReadBuffer(&packet);
 
     try std.testing.expectEqualSlices(u8, &packet, runtime.readPacketFromTun().?);
-    try std.testing.expect(runtime.routePacket(&packet).?.peer_id.eql(core.types.PeerId.init(.{0x33} ** core.types.peer_id_len)));
+    try std.testing.expect(runtime.routePacket(&packet).?.peer_id.eql(core.types.PeerId.init(@splat(0x33))));
 }
 
 test "tun runtime sends packets over the preferred session" {
     const std = @import("std");
 
-    const peer = core.types.PeerId.init(.{0x44} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x44));
     var routes = [_]core.route_table.RouteEntry{
         .{
             .prefix = try core.types.VinePrefix.parse("10.42.10.0/24"),
@@ -315,7 +315,7 @@ test "tun runtime sends packets over the preferred session" {
     var node = try api.node.Node.init(.{
         .network_id = try core.types.NetworkId.init("home-net"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '4', 0 } ++ ([_]u8{0} ** 10),
+            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '4', 0 } ++ @as([10]u8, @splat(0)),
             .local_address = try core.types.VineAddress.parse("10.42.0.1"),
             .prefix_len = 24,
             .mtu = 1400,
@@ -332,7 +332,7 @@ test "tun runtime sends packets over the preferred session" {
         0x40, 0x00, 0x00, 0x00,
         10, 42, 0, 1,
         10, 42, 10, 7,
-    } ++ ([_]u8{0} ** 4);
+    } ++ @as([4]u8, @splat(0));
 
     try std.testing.expectEqual(@as(u64, 51), runtime.sendPacketOverPreferredSession(&packet).?.session_id.value);
     try std.testing.expectEqualSlices(u8, &packet, runtime.last_sent_packet);
@@ -342,7 +342,7 @@ test "tun runtime sends packets over the preferred session" {
 test "tun runtime receives packets from sessions and injects them into tun" {
     const std = @import("std");
 
-    const peer = core.types.PeerId.init(.{0x55} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x55));
     var routes = [_]core.route_table.RouteEntry{};
     var sessions = [_]core.session_table.ActiveSession{
         .{
@@ -357,7 +357,7 @@ test "tun runtime receives packets from sessions and injects them into tun" {
     var node = try api.node.Node.init(.{
         .network_id = try core.types.NetworkId.init("home-net"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '5', 0 } ++ ([_]u8{0} ** 10),
+            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '5', 0 } ++ @as([10]u8, @splat(0)),
             .local_address = try core.types.VineAddress.parse("10.42.0.1"),
             .prefix_len = 24,
             .mtu = 1400,
@@ -375,7 +375,7 @@ test "tun runtime receives packets from sessions and injects them into tun" {
         0x40, 0x00, 0x00, 0x00,
         10, 42, 1, 7,
         10, 42, 0, 1,
-    } ++ ([_]u8{0} ** 4);
+    } ++ @as([4]u8, @splat(0));
 
     try std.testing.expect(runtime.receivePacketFromSession(peer, &packet));
     try std.testing.expectEqualSlices(u8, &packet, runtime.node.tun.tx_buffer);
@@ -392,7 +392,7 @@ test "tun runtime drops packets for unknown routes" {
     var node = try api.node.Node.init(.{
         .network_id = try core.types.NetworkId.init("home-net"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '6', 0 } ++ ([_]u8{0} ** 10),
+            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '6', 0 } ++ @as([10]u8, @splat(0)),
             .local_address = try core.types.VineAddress.parse("10.42.0.1"),
             .prefix_len = 24,
             .mtu = 1400,
@@ -409,7 +409,7 @@ test "tun runtime drops packets for unknown routes" {
         0x40, 0x00, 0x00, 0x00,
         10, 42, 0, 1,
         10, 99, 0, 7,
-    } ++ ([_]u8{0} ** 4);
+    } ++ @as([4]u8, @splat(0));
 
     try std.testing.expect(runtime.dispatchPacket(&packet) == null);
     try std.testing.expectEqual(TunRuntime.DropReason.unknown_route, runtime.last_drop.?);
@@ -418,8 +418,8 @@ test "tun runtime drops packets for unknown routes" {
 test "tun runtime drops packets from unauthorized peers" {
     const std = @import("std");
 
-    const allowed = core.types.PeerId.init(.{0x66} ** core.types.peer_id_len);
-    const unauthorized = core.types.PeerId.init(.{0x67} ** core.types.peer_id_len);
+    const allowed = core.types.PeerId.init(@splat(0x66));
+    const unauthorized = core.types.PeerId.init(@splat(0x67));
     var routes = [_]core.route_table.RouteEntry{};
     var sessions = [_]core.session_table.ActiveSession{
         .{
@@ -434,7 +434,7 @@ test "tun runtime drops packets from unauthorized peers" {
     var node = try api.node.Node.init(.{
         .network_id = try core.types.NetworkId.init("home-net"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '7', 0 } ++ ([_]u8{0} ** 10),
+            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '7', 0 } ++ @as([10]u8, @splat(0)),
             .local_address = try core.types.VineAddress.parse("10.42.0.1"),
             .prefix_len = 24,
             .mtu = 1400,
@@ -452,7 +452,7 @@ test "tun runtime drops packets from unauthorized peers" {
         0x40, 0x00, 0x00, 0x00,
         10, 42, 1, 7,
         10, 42, 0, 1,
-    } ++ ([_]u8{0} ** 4);
+    } ++ @as([4]u8, @splat(0));
 
     try std.testing.expect(!runtime.receivePacketFromSession(unauthorized, &packet));
     try std.testing.expectEqual(TunRuntime.DropReason.unauthorized_peer, runtime.last_drop.?);
@@ -461,7 +461,7 @@ test "tun runtime drops packets from unauthorized peers" {
 test "tun runtime detaches routes when membership is withdrawn" {
     const std = @import("std");
 
-    const peer = core.types.PeerId.init(.{0x77} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x77));
     const prefix = try core.types.VinePrefix.parse("10.42.11.0/24");
     var routes = [_]core.route_table.RouteEntry{
         .{
@@ -481,7 +481,7 @@ test "tun runtime detaches routes when membership is withdrawn" {
     var node = try api.node.Node.init(.{
         .network_id = try core.types.NetworkId.init("home-net"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '8', 0 } ++ ([_]u8{0} ** 10),
+            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '8', 0 } ++ @as([10]u8, @splat(0)),
             .local_address = try core.types.VineAddress.parse("10.42.0.1"),
             .prefix_len = 24,
             .mtu = 1400,
@@ -501,8 +501,8 @@ test "tun runtime detaches routes when membership is withdrawn" {
 test "tun runtime downgrades or detaches routes during stale session cleanup" {
     const std = @import("std");
 
-    const relay_peer = core.types.PeerId.init(.{0x88} ** core.types.peer_id_len);
-    const drop_peer = core.types.PeerId.init(.{0x89} ** core.types.peer_id_len);
+    const relay_peer = core.types.PeerId.init(@splat(0x88));
+    const drop_peer = core.types.PeerId.init(@splat(0x89));
     const relay_prefix = try core.types.VinePrefix.parse("10.42.12.0/24");
     const drop_prefix = try core.types.VinePrefix.parse("10.42.13.0/24");
     var routes = [_]core.route_table.RouteEntry{
@@ -535,7 +535,7 @@ test "tun runtime downgrades or detaches routes during stale session cleanup" {
     var node = try api.node.Node.init(.{
         .network_id = try core.types.NetworkId.init("home-net"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '9', 0 } ++ ([_]u8{0} ** 10),
+            .ifname = [_]u8{ 'v', 'i', 'n', 'e', '9', 0 } ++ @as([10]u8, @splat(0)),
             .local_address = try core.types.VineAddress.parse("10.42.0.1"),
             .prefix_len = 24,
             .mtu = 1400,
@@ -560,8 +560,8 @@ test "tun runtime downgrades or detaches routes during stale session cleanup" {
 test "tun runtime fake transport carries packets between nodes end to end" {
     const std = @import("std");
 
-    const alpha_peer = core.types.PeerId.init(.{0xA1} ** core.types.peer_id_len);
-    const beta_peer = core.types.PeerId.init(.{0xB2} ** core.types.peer_id_len);
+    const alpha_peer = core.types.PeerId.init(@splat(0xA1));
+    const beta_peer = core.types.PeerId.init(@splat(0xB2));
 
     var alpha_routes = [_]core.route_table.RouteEntry{
         .{
@@ -596,7 +596,7 @@ test "tun runtime fake transport carries packets between nodes end to end" {
         .network_id = try core.types.NetworkId.init("home-net"),
         .local_peer_id = alpha_peer,
         .tun = .{
-            .ifname = [_]u8{ 'v', 'a', '0', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'a', '0', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = try core.types.VineAddress.parse("10.42.0.1"),
             .prefix_len = 24,
             .mtu = 1400,
@@ -611,7 +611,7 @@ test "tun runtime fake transport carries packets between nodes end to end" {
         .network_id = try core.types.NetworkId.init("home-net"),
         .local_peer_id = beta_peer,
         .tun = .{
-            .ifname = [_]u8{ 'v', 'b', '0', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'b', '0', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = try core.types.VineAddress.parse("10.42.1.1"),
             .prefix_len = 24,
             .mtu = 1400,
@@ -632,7 +632,7 @@ test "tun runtime fake transport carries packets between nodes end to end" {
         0x40, 0x00, 0x00, 0x00,
         10, 42, 0, 7,
         10, 42, 1, 9,
-    } ++ ([_]u8{0} ** 4);
+    } ++ @as([4]u8, @splat(0));
     try std.testing.expectEqual(@as(u64, 101), alpha.dispatchPacket(&outbound).?.session_id.value);
     try std.testing.expect(beta.receivePacketFromSession(alpha_peer, alpha.last_sent_packet));
     try std.testing.expectEqualSlices(u8, &outbound, beta.node.tun.tx_buffer);
@@ -643,7 +643,7 @@ test "tun runtime fake transport carries packets between nodes end to end" {
         0x40, 0x00, 0x00, 0x00,
         10, 42, 1, 9,
         10, 42, 0, 7,
-    } ++ ([_]u8{0} ** 4);
+    } ++ @as([4]u8, @splat(0));
     try std.testing.expectEqual(@as(u64, 201), beta.dispatchPacket(&reply).?.session_id.value);
     try std.testing.expect(alpha.receivePacketFromSession(beta_peer, beta.last_sent_packet));
     try std.testing.expectEqualSlices(u8, &reply, alpha.node.tun.tx_buffer);

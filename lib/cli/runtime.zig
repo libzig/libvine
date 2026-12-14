@@ -55,7 +55,7 @@ const CommonArgs = struct {
 
 pub fn runUp(args: []const []const u8, default_config_path: []const u8) !void {
     const config_path = try parseConfigPath(args, default_config_path);
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -92,7 +92,7 @@ pub fn runUp(args: []const []const u8, default_config_path: []const u8) !void {
 pub fn runDown(args: []const []const u8, pidfile_path: []const u8) !void {
     if (args.len != 0) return error.InvalidArguments;
 
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -105,7 +105,7 @@ pub fn runDown(args: []const []const u8, pidfile_path: []const u8) !void {
         error.ProcessNotFound => {},
         else => return err,
     };
-    std.fs.deleteFileAbsolute(pidfile_path) catch |err| switch (err) {
+    std.Io.Dir.deleteFileAbsolute(std.Io.Threaded.global_single_threaded.io(), pidfile_path) catch |err| switch (err) {
         error.FileNotFound => {},
         else => return err,
     };
@@ -114,7 +114,7 @@ pub fn runDown(args: []const []const u8, pidfile_path: []const u8) !void {
 
 pub fn runStatus(args: []const []const u8, default_config_path: []const u8, state_path: []const u8) !void {
     const parsed = try parseCommonArgs(args, default_config_path);
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -124,7 +124,7 @@ pub fn runStatus(args: []const []const u8, default_config_path: []const u8, stat
 
 pub fn runPeers(args: []const []const u8, default_config_path: []const u8) !void {
     const parsed = try parseCommonArgs(args, default_config_path);
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -138,7 +138,7 @@ pub fn runPeers(args: []const []const u8, default_config_path: []const u8) !void
 
 pub fn runRoutes(args: []const []const u8, default_config_path: []const u8) !void {
     const parsed = try parseCommonArgs(args, default_config_path);
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -152,7 +152,7 @@ pub fn runRoutes(args: []const []const u8, default_config_path: []const u8) !voi
 
 pub fn runCounters(args: []const []const u8, default_config_path: []const u8) !void {
     const parsed = try parseCommonArgs(args, default_config_path);
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -162,7 +162,7 @@ pub fn runCounters(args: []const []const u8, default_config_path: []const u8) !v
 
 pub fn runSnapshot(args: []const []const u8, default_config_path: []const u8, state_path: []const u8) !void {
     const parsed = try parseCommonArgs(args, default_config_path);
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -183,7 +183,7 @@ pub fn runSnapshot(args: []const []const u8, default_config_path: []const u8, st
     const session_buffer = try allocator.alloc(core.session_table.ActiveSession, @max(runtime_cfg.enrolled_peers.len, 1));
     defer allocator.free(session_buffer);
     for (session_buffer) |*session| session.* = .{
-        .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len),
+        .peer_id = core.types.PeerId.init(@splat(0)),
         .session_id = .{ .value = 0 },
         .preference = .relay,
     };
@@ -222,7 +222,7 @@ pub fn runDiagnostics(args: []const []const u8, default_config_path: []const u8,
 
 pub fn runPing(args: []const []const u8, default_config_path: []const u8) !void {
     const parsed = try parsePingArgs(args, default_config_path);
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -232,7 +232,7 @@ pub fn runPing(args: []const []const u8, default_config_path: []const u8) !void 
 
 pub fn runSessions(args: []const []const u8, default_config_path: []const u8) !void {
     const parsed = try parseCommonArgs(args, default_config_path);
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -253,7 +253,7 @@ pub fn runSessions(args: []const []const u8, default_config_path: []const u8) !v
     defer allocator.free(session_buffer);
     for (session_buffer) |*session| {
         session.* = .{
-            .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0)),
             .session_id = .{ .value = 0 },
             .preference = .relay,
         };
@@ -286,10 +286,10 @@ pub fn runSessions(args: []const []const u8, default_config_path: []const u8) !v
 
     const sessions_view = try buildSessionDiagnostics(allocator, managed_peers, manager);
     defer allocator.free(sessions_view);
-    var output = std.ArrayList(u8).empty;
-    defer output.deinit(allocator);
-    try renderSessions(output.writer(allocator), sessions_view, parsed.output_mode);
-    std.debug.print("{s}", .{output.items});
+    var output: std.Io.Writer.Allocating = .init(allocator);
+    defer output.deinit();
+    try renderSessions(&output.writer, sessions_view, parsed.output_mode);
+    std.debug.print("{s}", .{output.written()});
 }
 
 fn renderSessions(
@@ -537,7 +537,7 @@ fn buildCounterDiagnostics(
     const session_buffer = try allocator.alloc(core.session_table.ActiveSession, @max(runtime_cfg.enrolled_peers.len, 1));
     defer allocator.free(session_buffer);
     for (session_buffer) |*session| session.* = .{
-        .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len),
+        .peer_id = core.types.PeerId.init(@splat(0)),
         .session_id = .{ .value = 0 },
         .preference = .relay,
     };
@@ -622,10 +622,10 @@ fn printSnapshot(
     counters: CounterDiagnostics,
     output_mode: OutputMode,
 ) !void {
-    var buffer = std.ArrayList(u8).empty;
-    defer buffer.deinit(std.heap.page_allocator);
-    try renderSnapshot(buffer.writer(std.heap.page_allocator), snapshot, peers, routes, sessions, counters, output_mode);
-    std.debug.print("{s}", .{buffer.items});
+    var buffer: std.Io.Writer.Allocating = .init(std.heap.page_allocator);
+    defer buffer.deinit();
+    try renderSnapshot(&buffer.writer, snapshot, peers, routes, sessions, counters, output_mode);
+    std.debug.print("{s}", .{buffer.written()});
 }
 
 fn renderSnapshot(
@@ -847,7 +847,7 @@ fn buildPingPacket(source: core.types.VineAddress, destination: core.types.VineA
         0x40, 0x00, 0x00, 0x00,
         source.octets[0], source.octets[1], source.octets[2], source.octets[3],
         destination.octets[0], destination.octets[1], destination.octets[2], destination.octets[3],
-    } ++ ([_]u8{0} ** 4);
+    } ++ @as([4]u8, @splat(0));
 }
 
 fn seedPingSessions(
@@ -969,11 +969,11 @@ test "runtime cli down rejects unexpected arguments" {
 test "runtime cli renders session state through vine sessions" {
     const peers = [_]runtime.session_manager.ManagedPeer{
         .{
-            .peer_id = core.types.PeerId.init(.{0x82} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x82)),
             .relay_capable = false,
         },
         .{
-            .peer_id = core.types.PeerId.init(.{0x83} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x83)),
             .relay_capable = true,
         },
     };
@@ -993,19 +993,19 @@ test "runtime cli renders session state through vine sessions" {
     const session_view = try buildSessionDiagnostics(std.testing.allocator, &peers, manager);
     defer std.testing.allocator.free(session_view);
 
-    var buffer = std.ArrayList(u8).empty;
-    defer buffer.deinit(std.testing.allocator);
-    try renderSessions(buffer.writer(std.testing.allocator), session_view, .text);
+    var buffer: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer buffer.deinit();
+    try renderSessions(&buffer.writer, session_view, .text);
 
-    try std.testing.expect(std.mem.indexOf(u8, buffer.items, "vine sessions") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buffer.items, "signaling=1") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buffer.items, "relay=1") != null);
+    try std.testing.expect(std.mem.indexOf(u8, buffer.written(), "vine sessions") != null);
+    try std.testing.expect(std.mem.indexOf(u8, buffer.written(), "signaling=1") != null);
+    try std.testing.expect(std.mem.indexOf(u8, buffer.written(), "relay=1") != null);
 }
 
 test "runtime cli builds session diagnostics from preferred session state" {
     const peers = [_]runtime.session_manager.ManagedPeer{
-        .{ .peer_id = core.types.PeerId.init(.{0x95} ** core.types.peer_id_len) },
-        .{ .peer_id = core.types.PeerId.init(.{0x96} ** core.types.peer_id_len), .relay_capable = true },
+        .{ .peer_id = core.types.PeerId.init(@splat(0x95)) },
+        .{ .peer_id = core.types.PeerId.init(@splat(0x96)), .relay_capable = true },
     };
     var sessions = [_]core.session_table.ActiveSession{
         .{ .peer_id = peers[0].peer_id, .session_id = .{ .value = 52 }, .preference = .direct },
@@ -1024,7 +1024,7 @@ test "runtime cli builds status diagnostics snapshot" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const root = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const root = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(root);
     const identity_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/identity", .{root});
     defer std.testing.allocator.free(identity_path);
@@ -1034,7 +1034,7 @@ test "runtime cli builds status diagnostics snapshot" {
     defer std.testing.allocator.free(config_path);
     const state_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/state.txt", .{root});
     defer std.testing.allocator.free(state_path);
-    try tmp.dir.writeFile(.{
+    try tmp.dir.writeFile(std.testing.io, .{
         .sub_path = "state.txt",
         .data = "phase=running\npid=4242\nconfig_path=/etc/libvine/vine.toml\n",
     });
@@ -1067,7 +1067,7 @@ test "runtime cli builds status diagnostics snapshot" {
         \\allow_signaling_upgrade = true
     , .{ identity_path, stored.bound.peer_id, stored.bound.peer_id });
     defer std.testing.allocator.free(config_body);
-    try tmp.dir.writeFile(.{ .sub_path = "vine.toml", .data = config_body });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "vine.toml", .data = config_body });
 
     const snapshot = try buildDiagnosticsSnapshot(std.testing.allocator, config_path, state_path);
     try std.testing.expectEqual(daemon.DaemonPhase.running, snapshot.daemon_phase);
@@ -1080,11 +1080,11 @@ test "runtime cli builds status diagnostics snapshot" {
 test "runtime cli builds peer diagnostics from enrolled peers" {
     const enrolled = [_]runtime.enrollment.EnrollmentState.EnrolledPeer{
         .{
-            .peer_id = core.types.PeerId.init(.{0x91} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x91)),
             .prefix = try core.types.VinePrefix.parse("10.42.1.0/24"),
         },
         .{
-            .peer_id = core.types.PeerId.init(.{0x92} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x92)),
             .prefix = try core.types.VinePrefix.parse("10.42.2.0/24"),
             .relay_capable = true,
         },
@@ -1100,11 +1100,11 @@ test "runtime cli builds peer diagnostics from enrolled peers" {
 test "runtime cli builds route diagnostics from enrolled peers" {
     const enrolled = [_]runtime.enrollment.EnrollmentState.EnrolledPeer{
         .{
-            .peer_id = core.types.PeerId.init(.{0x93} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x93)),
             .prefix = try core.types.VinePrefix.parse("10.42.3.0/24"),
         },
         .{
-            .peer_id = core.types.PeerId.init(.{0x94} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x94)),
             .prefix = try core.types.VinePrefix.parse("10.42.4.0/24"),
             .relay_capable = true,
         },
@@ -1121,7 +1121,7 @@ test "runtime cli exposes node diagnostics counters" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const root = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const root = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(root);
     const identity_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/identity", .{root});
     defer std.testing.allocator.free(identity_path);
@@ -1141,7 +1141,7 @@ test "runtime cli exposes node diagnostics counters" {
         \\mtu = 1400
     , .{identity_path});
     defer std.testing.allocator.free(config_body);
-    try tmp.dir.writeFile(.{ .sub_path = "vine.toml", .data = config_body });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "vine.toml", .data = config_body });
 
     const config_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/vine.toml", .{root});
     defer std.testing.allocator.free(config_path);
@@ -1155,13 +1155,13 @@ test "runtime cli exposes node diagnostics counters" {
 test "runtime cli counts relay usage in diagnostics counters" {
     const peers = [_]SessionDiagnostics{
         .{
-            .peer_id = core.types.PeerId.init(.{0xA3} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0xA3)),
             .session_id = .{ .value = 77 },
             .mode = .relay,
             .relay_capable = true,
         },
         .{
-            .peer_id = core.types.PeerId.init(.{0xA4} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0xA4)),
             .session_id = .{ .value = 78 },
             .mode = .direct,
             .relay_capable = false,
@@ -1173,18 +1173,18 @@ test "runtime cli counts relay usage in diagnostics counters" {
 test "runtime cli renders sessions in json mode for admin tooling" {
     const sessions = [_]SessionDiagnostics{
         .{
-            .peer_id = core.types.PeerId.init(.{0xAB} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0xAB)),
             .session_id = .{ .value = 88 },
             .mode = .relay,
             .relay_capable = true,
         },
     };
-    var buffer = std.ArrayList(u8).empty;
-    defer buffer.deinit(std.testing.allocator);
-    try renderSessions(buffer.writer(std.testing.allocator), &sessions, .json);
+    var buffer: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer buffer.deinit();
+    try renderSessions(&buffer.writer, &sessions, .json);
 
-    try std.testing.expect(std.mem.indexOf(u8, buffer.items, "\"command\":\"sessions\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buffer.items, "\"mode\":\"relay\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, buffer.written(), "\"command\":\"sessions\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, buffer.written(), "\"mode\":\"relay\"") != null);
 }
 
 test "runtime cli admin parsers accept status peers routes counters snapshot formats" {
@@ -1198,13 +1198,13 @@ test "runtime cli snapshot combines diagnostic sections" {
         .daemon_phase = .running,
         .daemon_pid = 9,
         .network_id = try core.types.NetworkId.init("home-net"),
-        .local_peer_id = core.types.PeerId.init(.{0x97} ** core.types.peer_id_len),
+        .local_peer_id = core.types.PeerId.init(@splat(0x97)),
         .local_prefix = try core.types.VinePrefix.parse("10.42.0.0/24"),
         .peer_count = 1,
         .bootstrap_count = 1,
     };
     const peers = [_]PeerDiagnostics{.{
-        .peer_id = core.types.PeerId.init(.{0x98} ** core.types.peer_id_len),
+        .peer_id = core.types.PeerId.init(@splat(0x98)),
         .prefix = try core.types.VinePrefix.parse("10.42.1.0/24"),
         .relay_capable = true,
     }};
@@ -1234,13 +1234,13 @@ test "runtime cli snapshot json is one coherent document" {
         .daemon_phase = .running,
         .daemon_pid = 9,
         .network_id = try core.types.NetworkId.init("home-net"),
-        .local_peer_id = core.types.PeerId.init(.{0xA1} ** core.types.peer_id_len),
+        .local_peer_id = core.types.PeerId.init(@splat(0xA1)),
         .local_prefix = try core.types.VinePrefix.parse("10.42.0.0/24"),
         .peer_count = 1,
         .bootstrap_count = 1,
     };
     const peers = [_]PeerDiagnostics{.{
-        .peer_id = core.types.PeerId.init(.{0xA2} ** core.types.peer_id_len),
+        .peer_id = core.types.PeerId.init(@splat(0xA2)),
         .prefix = try core.types.VinePrefix.parse("10.42.1.0/24"),
         .relay_capable = true,
     }};
@@ -1255,9 +1255,9 @@ test "runtime cli snapshot json is one coherent document" {
         .mode = .relay,
         .relay_capable = true,
     }};
-    var buffer = std.ArrayList(u8).empty;
-    defer buffer.deinit(std.testing.allocator);
-    try renderSnapshot(buffer.writer(std.testing.allocator), snapshot, &peers, &routes, &sessions, .{
+    var buffer: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer buffer.deinit();
+    try renderSnapshot(&buffer.writer, snapshot, &peers, &routes, &sessions, .{
         .packets_sent = 0,
         .packets_received = 0,
         .route_misses = 0,
@@ -1266,20 +1266,20 @@ test "runtime cli snapshot json is one coherent document" {
         .relay_usage = 1,
     }, .json);
 
-    try std.testing.expect(std.mem.indexOf(u8, buffer.items, "\"command\":\"snapshot\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buffer.items, "\"status\":{") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buffer.items, "\"peers\":[") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buffer.items, "\"routes\":[") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buffer.items, "\"sessions\":{") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buffer.items, "\"counters\":{") != null);
-    try std.testing.expect(std.mem.indexOf(u8, buffer.items, "}\n") != null);
+    try std.testing.expect(std.mem.indexOf(u8, buffer.written(), "\"command\":\"snapshot\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, buffer.written(), "\"status\":{") != null);
+    try std.testing.expect(std.mem.indexOf(u8, buffer.written(), "\"peers\":[") != null);
+    try std.testing.expect(std.mem.indexOf(u8, buffer.written(), "\"routes\":[") != null);
+    try std.testing.expect(std.mem.indexOf(u8, buffer.written(), "\"sessions\":{") != null);
+    try std.testing.expect(std.mem.indexOf(u8, buffer.written(), "\"counters\":{") != null);
+    try std.testing.expect(std.mem.indexOf(u8, buffer.written(), "}\n") != null);
 }
 
 test "runtime cli diagnostics alias accepts snapshot-style arguments" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const root = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const root = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(root);
     const identity_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/identity", .{root});
     defer std.testing.allocator.free(identity_path);
@@ -1306,8 +1306,8 @@ test "runtime cli diagnostics alias accepts snapshot-style arguments" {
         .{ identity_path, stored.bound.peer_id },
     );
     defer std.testing.allocator.free(config_body);
-    try tmp.dir.writeFile(.{ .sub_path = "vine.toml", .data = config_body });
-    try tmp.dir.writeFile(.{
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "vine.toml", .data = config_body });
+    try tmp.dir.writeFile(std.testing.io, .{
         .sub_path = "state.txt",
         .data = "phase=running\npid=7\nconfig_path=/etc/libvine/vine.toml\n",
     });
@@ -1334,12 +1334,12 @@ test "runtime cli resolves ping destination through overlay route and session" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const root = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const root = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(root);
     const identity_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/identity", .{root});
     defer std.testing.allocator.free(identity_path);
     _ = try @import("../config/identity_store.zig").generateAndWrite(identity_path);
-    const remote_peer = core.types.PeerId.init(.{0xA2} ** core.types.peer_id_len);
+    const remote_peer = core.types.PeerId.init(@splat(0xA2));
 
     const config_body = try std.fmt.allocPrint(
         std.testing.allocator,
@@ -1360,7 +1360,7 @@ test "runtime cli resolves ping destination through overlay route and session" {
         \\relay_capable = false
     , .{ identity_path, remote_peer });
     defer std.testing.allocator.free(config_body);
-    try tmp.dir.writeFile(.{ .sub_path = "vine.toml", .data = config_body });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "vine.toml", .data = config_body });
 
     const config_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/vine.toml", .{root});
     defer std.testing.allocator.free(config_path);

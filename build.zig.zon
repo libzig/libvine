@@ -1,18 +1,22 @@
 .{
     .name = .libvine,
-    .version = "0.0.1",
+    .version = "0.0.2",
     .dependencies = .{
         .libself = .{
-            .path = "../libself",
+            .url = "git+https://github.com/libzig/libself?ref=0.0.3#7df0a71ea5de3182a3d90caf4f372d6722b02cd6",
+            .hash = "libself-0.0.3-OSVzaP6ZAQBN_fKxZqk_ikJnAsoLKcdQQLn5JBfj28YN",
         },
         .libmesh = .{
-            .path = "../libmesh",
+            .url = "git+https://github.com/libzig/libmesh?ref=0.0.3#9ec137bc1548cb0715a0cbe57d9be3630bd1df56",
+            .hash = "libmesh-0.0.3-kqKet4ngBQA3J5IB8ul5pYlDzcYymEBOdIwwZMbaXwsA",
         },
         .libdice = .{
-            .path = "../libdice",
+            .url = "git+https://github.com/libzig/libdice?ref=0.0.4#469dad9c187e3101135d5747d50d167342996ff2",
+            .hash = "libdice-0.0.4-Axd3j206CgDheUJ24hUe_8-cAK-AbHkL-4-6xfdh66Uj",
         },
         .libfast = .{
-            .path = "../libfast",
+            .url = "git+https://github.com/libzig/libfast?ref=0.0.18#a21fe1e1266f24fae7de199021e0e1815918ebcc",
+            .hash = "libfast-0.0.18-BoxUpT1SDQD508KoTiUgCW_SxweZuB0bLixkODFsWLqo",
         },
     },
     .paths = .{

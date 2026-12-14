@@ -300,7 +300,7 @@ pub const Node = struct {
 
 fn derivePeerId(source: config.IdentitySource) core.types.PeerId {
     return switch (source) {
-        .generated => core.types.PeerId.init(.{0x11} ** core.types.peer_id_len),
+        .generated => core.types.PeerId.init(@splat(0x11)),
         .inline_seed => |seed| {
             var bytes: [core.types.peer_id_len]u8 = undefined;
             var hasher = std.crypto.hash.sha2.Sha256.init(.{});
@@ -317,10 +317,10 @@ test "node init wires identity membership tun and state tables" {
     var memberships = [_]core.membership.PeerMembership{};
 
     const node = try Node.init(.{
-        .identity = .{ .inline_seed = [_]u8{9} ** 32 },
+        .identity = .{ .inline_seed = @splat(9) },
         .network_id = try core.types.NetworkId.init("devnet"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', '0', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', '0', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 60, 0, 1 }),
             .prefix_len = 24,
         },
@@ -341,14 +341,14 @@ test "node prefers configured persisted peer id over derived seed hash" {
     var routes = [_]core.route_table.RouteEntry{};
     var sessions = [_]core.session_table.ActiveSession{};
     var memberships = [_]core.membership.PeerMembership{};
-    const persisted_peer = core.types.PeerId.init(.{0x77} ** core.types.peer_id_len);
+    const persisted_peer = core.types.PeerId.init(@splat(0x77));
 
     const node = try Node.init(.{
-        .identity = .{ .inline_seed = [_]u8{9} ** 32 },
+        .identity = .{ .inline_seed = @splat(9) },
         .local_peer_id = persisted_peer,
         .network_id = try core.types.NetworkId.init("devnet"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', 'p', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', 'p', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 60, 1, 1 }),
             .prefix_len = 24,
         },
@@ -369,7 +369,7 @@ test "node start and stop bound runtime ownership" {
     var node = try Node.init(.{
         .network_id = try core.types.NetworkId.init("devnet"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', '2', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', '2', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 61, 0, 1 }),
             .prefix_len = 24,
         },
@@ -391,12 +391,12 @@ test "node bootstrap prefers static peers and falls back to seed records" {
     var routes = [_]core.route_table.RouteEntry{};
     var sessions = [_]core.session_table.ActiveSession{};
     var memberships = [_]core.membership.PeerMembership{};
-    const peer = core.types.PeerId.init(.{0x42} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x42));
 
     var node = try Node.init(.{
         .network_id = try core.types.NetworkId.init("devnet"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', '3', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', '3', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 62, 0, 1 }),
             .prefix_len = 24,
         },
@@ -415,7 +415,7 @@ test "node bootstrap prefers static peers and falls back to seed records" {
     var seed_only_node = try Node.init(.{
         .network_id = try core.types.NetworkId.init("devnet"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', '4', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', '4', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 63, 0, 1 }),
             .prefix_len = 24,
         },
@@ -439,7 +439,7 @@ test "node start advertises local membership" {
     var node = try Node.init(.{
         .network_id = try core.types.NetworkId.init("devnet"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', '5', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', '5', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 64, 0, 1 }),
             .prefix_len = 24,
         },
@@ -458,7 +458,7 @@ test "node refreshes and withdraws remote membership state" {
     var routes = [_]core.route_table.RouteEntry{
         .{
             .prefix = try core.types.VinePrefix.parse("10.65.0.0/24"),
-            .peer_id = core.types.PeerId.init(.{0x55} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x55)),
             .session_id = core.types.SessionId.init(12),
             .epoch = core.types.MembershipEpoch.init(1),
             .preference = .direct,
@@ -467,7 +467,7 @@ test "node refreshes and withdraws remote membership state" {
     var sessions = [_]core.session_table.ActiveSession{};
     var memberships = [_]core.membership.PeerMembership{
         .{
-            .peer_id = core.types.PeerId.init(.{0x55} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x55)),
             .prefix = try core.types.VinePrefix.parse("10.65.0.0/24"),
             .epoch = core.types.MembershipEpoch.init(1),
             .announced_at_ms = 1,
@@ -476,13 +476,13 @@ test "node refreshes and withdraws remote membership state" {
 
     var node = try Node.init(.{
         .network_id = try core.types.NetworkId.init("devnet"),
-        .allowlist = &.{core.types.PeerId.init(.{0x55} ** core.types.peer_id_len)},
+        .allowlist = &.{core.types.PeerId.init(@splat(0x55))},
         .seed_records = &.{.{
-            .peer_id = core.types.PeerId.init(.{0x55} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x55)),
             .published_prefix = try core.types.VinePrefix.parse("10.65.0.0/24"),
         }},
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', '6', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', '6', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 66, 0, 1 }),
             .prefix_len = 24,
         },
@@ -493,20 +493,20 @@ test "node refreshes and withdraws remote membership state" {
     });
 
     try std.testing.expect(node.refreshRemoteMembership(.{
-        .peer_id = core.types.PeerId.init(.{0x55} ** core.types.peer_id_len),
+        .peer_id = core.types.PeerId.init(@splat(0x55)),
         .prefix = try core.types.VinePrefix.parse("10.65.0.0/24"),
         .epoch = core.types.MembershipEpoch.init(2),
         .announced_at_ms = 2,
     }));
     try std.testing.expectEqual(@as(u64, 2), node.remote_memberships[0].epoch.value);
-    try std.testing.expect(node.withdrawRemoteMembership(core.types.PeerId.init(.{0x55} ** core.types.peer_id_len)));
+    try std.testing.expect(node.withdrawRemoteMembership(core.types.PeerId.init(@splat(0x55))));
     try std.testing.expect(node.route_table.entries[0].tombstone);
 }
 
 test "node refresh installs a route entry for accepted membership" {
     var routes = [_]core.route_table.RouteEntry{.{
         .prefix = try core.types.VinePrefix.parse("0.0.0.0/0"),
-        .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len),
+        .peer_id = core.types.PeerId.init(@splat(0)),
         .epoch = core.types.MembershipEpoch.init(0),
         .preference = .relay,
         .generation = 0,
@@ -514,7 +514,7 @@ test "node refresh installs a route entry for accepted membership" {
     }};
     var sessions = [_]core.session_table.ActiveSession{};
     var memberships = [_]core.membership.PeerMembership{std.mem.zeroes(core.membership.PeerMembership)};
-    const peer = core.types.PeerId.init(.{0x99} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x99));
     const prefix = try core.types.VinePrefix.parse("10.77.0.0/24");
 
     var node = try Node.init(.{
@@ -522,7 +522,7 @@ test "node refresh installs a route entry for accepted membership" {
         .allowlist = &.{peer},
         .seed_records = &.{.{ .peer_id = peer, .published_prefix = prefix }},
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', 'r', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', 'r', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 66, 0, 1 }),
             .prefix_len = 24,
         },
@@ -546,7 +546,7 @@ test "node handles multi peer membership updates with deterministic ownership" {
     var routes = [_]core.route_table.RouteEntry{
         .{
             .prefix = try core.types.VinePrefix.parse("0.0.0.0/0"),
-            .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0)),
             .epoch = core.types.MembershipEpoch.init(0),
             .preference = .relay,
             .generation = 0,
@@ -554,7 +554,7 @@ test "node handles multi peer membership updates with deterministic ownership" {
         },
         .{
             .prefix = try core.types.VinePrefix.parse("0.0.0.0/0"),
-            .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0)),
             .epoch = core.types.MembershipEpoch.init(0),
             .preference = .relay,
             .generation = 0,
@@ -566,9 +566,9 @@ test "node handles multi peer membership updates with deterministic ownership" {
         std.mem.zeroes(core.membership.PeerMembership),
         std.mem.zeroes(core.membership.PeerMembership),
     };
-    const peer_a = core.types.PeerId.init(.{0x31} ** core.types.peer_id_len);
-    const peer_b = core.types.PeerId.init(.{0x32} ** core.types.peer_id_len);
-    const peer_c = core.types.PeerId.init(.{0x33} ** core.types.peer_id_len);
+    const peer_a = core.types.PeerId.init(@splat(0x31));
+    const peer_b = core.types.PeerId.init(@splat(0x32));
+    const peer_c = core.types.PeerId.init(@splat(0x33));
 
     var node = try Node.init(.{
         .network_id = try core.types.NetworkId.init("devnet"),
@@ -578,7 +578,7 @@ test "node handles multi peer membership updates with deterministic ownership" {
             .{ .peer_id = peer_b, .published_prefix = try core.types.VinePrefix.parse("10.80.2.0/24") },
         },
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', 'm', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', 'm', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 80, 0, 1 }),
             .prefix_len = 24,
         },
@@ -632,7 +632,7 @@ test "node emits lifecycle and topology events through callback" {
     var routes = [_]core.route_table.RouteEntry{
         .{
             .prefix = try core.types.VinePrefix.parse("10.67.0.0/24"),
-            .peer_id = core.types.PeerId.init(.{0x77} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x77)),
             .session_id = core.types.SessionId.init(21),
             .epoch = core.types.MembershipEpoch.init(1),
             .preference = .direct,
@@ -641,7 +641,7 @@ test "node emits lifecycle and topology events through callback" {
     var sessions = [_]core.session_table.ActiveSession{};
     var memberships = [_]core.membership.PeerMembership{
         .{
-            .peer_id = core.types.PeerId.init(.{0x77} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x77)),
             .prefix = try core.types.VinePrefix.parse("10.67.0.0/24"),
             .epoch = core.types.MembershipEpoch.init(1),
             .announced_at_ms = 1,
@@ -651,17 +651,17 @@ test "node emits lifecycle and topology events through callback" {
 
     var node = try Node.init(.{
         .network_id = try core.types.NetworkId.init("devnet"),
-        .allowlist = &.{core.types.PeerId.init(.{0x77} ** core.types.peer_id_len)},
+        .allowlist = &.{core.types.PeerId.init(@splat(0x77))},
         .seed_records = &.{.{
-            .peer_id = core.types.PeerId.init(.{0x77} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0x77)),
             .published_prefix = try core.types.VinePrefix.parse("10.67.0.0/24"),
         }},
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', '7', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', '7', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 68, 0, 1 }),
             .prefix_len = 24,
         },
-        .bootstrap_peers = &.{.{ .peer_id = core.types.PeerId.init(.{0x77} ** core.types.peer_id_len), .address = "seed://peer-b" }},
+        .bootstrap_peers = &.{.{ .peer_id = core.types.PeerId.init(@splat(0x77)), .address = "seed://peer-b" }},
     }, .{
         .routes = &routes,
         .sessions = &sessions,
@@ -672,12 +672,12 @@ test "node emits lifecycle and topology events through callback" {
     node.start();
     _ = node.bootstrap();
     _ = node.refreshRemoteMembership(.{
-        .peer_id = core.types.PeerId.init(.{0x77} ** core.types.peer_id_len),
+        .peer_id = core.types.PeerId.init(@splat(0x77)),
         .prefix = try core.types.VinePrefix.parse("10.67.0.0/24"),
         .epoch = core.types.MembershipEpoch.init(2),
         .announced_at_ms = 2,
     });
-    _ = node.withdrawRemoteMembership(core.types.PeerId.init(.{0x77} ** core.types.peer_id_len));
+    _ = node.withdrawRemoteMembership(core.types.PeerId.init(@splat(0x77)));
     node.stop();
 
     try std.testing.expectEqual(@as(usize, 2), capture.logs);
@@ -686,7 +686,7 @@ test "node emits lifecycle and topology events through callback" {
 }
 
 test "integration direct path succeeds through libmesh adapter and forwarder" {
-    const peer = core.types.PeerId.init(.{0x81} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x81));
     var routes = [_]core.route_table.RouteEntry{
         .{
             .prefix = try core.types.VinePrefix.parse("10.110.0.0/24"),
@@ -708,7 +708,7 @@ test "integration direct path succeeds through libmesh adapter and forwarder" {
     var node = try Node.init(.{
         .network_id = try core.types.NetworkId.init("devnet"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', '8', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', '8', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 109, 0, 1 }),
             .prefix_len = 24,
         },
@@ -742,7 +742,7 @@ test "integration direct path succeeds through libmesh adapter and forwarder" {
 }
 
 test "integration signaling assisted path maps into preferred session" {
-    const peer = core.types.PeerId.init(.{0x82} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x82));
     var routes = [_]core.route_table.RouteEntry{
         .{
             .prefix = try core.types.VinePrefix.parse("10.111.0.0/24"),
@@ -764,7 +764,7 @@ test "integration signaling assisted path maps into preferred session" {
     var node = try Node.init(.{
         .network_id = try core.types.NetworkId.init("devnet"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', '9', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', '9', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 108, 0, 1 }),
             .prefix_len = 24,
         },
@@ -797,7 +797,7 @@ test "integration signaling assisted path maps into preferred session" {
 }
 
 test "integration relay fallback continues carrying packets after direct session loss" {
-    const peer = core.types.PeerId.init(.{0x83} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x83));
     var routes = [_]core.route_table.RouteEntry{
         .{
             .prefix = try core.types.VinePrefix.parse("10.112.0.0/24"),
@@ -824,7 +824,7 @@ test "integration relay fallback continues carrying packets after direct session
     var node = try Node.init(.{
         .network_id = try core.types.NetworkId.init("devnet"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', 'a', '0' } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', 'a', '0' } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 107, 0, 1 }),
             .prefix_len = 24,
         },
@@ -863,7 +863,7 @@ test "integration relay fallback continues carrying packets after direct session
 }
 
 test "node diagnostics counters track packet flow misses failures and fallback" {
-    const peer = core.types.PeerId.init(.{0x91} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x91));
     var routes = [_]core.route_table.RouteEntry{
         .{
             .prefix = try core.types.VinePrefix.parse("10.113.0.0/24"),
@@ -890,7 +890,7 @@ test "node diagnostics counters track packet flow misses failures and fallback" 
     var node = try Node.init(.{
         .network_id = try core.types.NetworkId.init("devnet"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', 'b', '0' } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', 'b', '0' } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 106, 0, 1 }),
             .prefix_len = 24,
         },
@@ -905,7 +905,7 @@ test "node diagnostics counters track packet flow misses failures and fallback" 
     try std.testing.expectEqual(@as(u64, 71), node.sendPacket(&packet).?.value);
     try std.testing.expect(node.receivePacket(peer, &packet));
     try std.testing.expect(node.sendPacket(&miss_packet) == null);
-    try std.testing.expect(!node.receivePacket(core.types.PeerId.init(.{0x92} ** core.types.peer_id_len), &packet));
+    try std.testing.expect(!node.receivePacket(core.types.PeerId.init(@splat(0x92)), &packet));
     try std.testing.expect(node.cleanupStaleSession(peer));
 
     try std.testing.expectEqual(@as(usize, 1), node.diagnostics.packets_sent);
@@ -916,7 +916,7 @@ test "node diagnostics counters track packet flow misses failures and fallback" 
 }
 
 test "node debug snapshot exposes node state sessions and advertised prefixes" {
-    const peer = core.types.PeerId.init(.{0x93} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x93));
     var routes = [_]core.route_table.RouteEntry{};
     var sessions = [_]core.session_table.ActiveSession{
         .{
@@ -937,7 +937,7 @@ test "node debug snapshot exposes node state sessions and advertised prefixes" {
     var node = try Node.init(.{
         .network_id = try core.types.NetworkId.init("devnet"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', 'c', '0' } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', 'c', '0' } ++ @as([12]u8, @splat(0)),
             .local_address = core.types.VineAddress.init(.{ 10, 105, 0, 1 }),
             .prefix_len = 24,
         },
@@ -963,7 +963,7 @@ test "resolvePeer prefers live mesh adapter over static adapter" {
     var store = libmesh.discovery.store.InMemoryStore.init(allocator);
     defer store.deinit();
 
-    const kp_remote = try libmesh.Foundation.KeyPair.fromSeed([_]u8{0xf1} ** 32);
+    const kp_remote = try libmesh.Foundation.KeyPair.fromSeed(@splat(0xf1));
     const remote_node = libmesh.Foundation.NodeId.fromPublicKey(kp_remote.public_key);
     const remote_peer_id = core.types.PeerId.init(remote_node.toBytes());
 
@@ -979,7 +979,7 @@ test "resolvePeer prefers live mesh adapter over static adapter" {
     try record.sign(allocator, kp_remote);
     try store.publish(record, kp_remote.public_key, 200);
 
-    const kp_local = try libmesh.Foundation.KeyPair.fromSeed([_]u8{0xf0} ** 32);
+    const kp_local = try libmesh.Foundation.KeyPair.fromSeed(@splat(0xf0));
 
     var live = integration.live_mesh_adapter.LiveMeshAdapter.init(allocator, &store, kp_local);
 
@@ -1017,7 +1017,7 @@ test "resolvePeer prefers live mesh adapter over static adapter" {
     );
 
     // Unknown peer should return null
-    const unknown = core.types.PeerId.init([_]u8{0xee} ** core.types.peer_id_len);
+    const unknown = core.types.PeerId.init(@splat(0xee));
     try std.testing.expect(node.resolvePeer(unknown) == null);
 
     _ = &live;
@@ -1026,8 +1026,8 @@ test "resolvePeer prefers live mesh adapter over static adapter" {
 test "e2e two-node packet forwarding through route and session tables" {
     const allocator = std.testing.allocator;
 
-    const peer_a = core.types.PeerId.init([_]u8{0xa1} ** core.types.peer_id_len);
-    const peer_b = core.types.PeerId.init([_]u8{0xb2} ** core.types.peer_id_len);
+    const peer_a = core.types.PeerId.init(@splat(0xa1));
+    const peer_b = core.types.PeerId.init(@splat(0xb2));
 
     // Alpha: 10.42.0.0/24, routes to Beta at 10.42.1.0/24
     const routes_a = try allocator.alloc(core.route_table.RouteEntry, 2);
@@ -1130,7 +1130,7 @@ test "e2e two-node packet forwarding through route and session tables" {
     defer beta.stop();
 
     // Construct an IPv4 packet from alpha (10.42.0.1) to beta (10.42.1.7)
-    var packet: [40]u8 = [_]u8{0} ** 40;
+    var packet: [40]u8 = @splat(0);
     packet[0] = 0x45; // IPv4, IHL=5
     packet[2] = 0x00; // total length high
     packet[3] = 40; // total length low
@@ -1173,7 +1173,7 @@ test "e2e two-node packet forwarding through route and session tables" {
     try std.testing.expectEqualSlices(u8, &packet, beta.tun.tx_buffer);
 
     // Verify the reverse path: beta -> alpha
-    var reverse_packet: [40]u8 = [_]u8{0} ** 40;
+    var reverse_packet: [40]u8 = @splat(0);
     reverse_packet[0] = 0x45;
     reverse_packet[3] = 40;
     // Source: 10.42.1.7, Dest: 10.42.0.1

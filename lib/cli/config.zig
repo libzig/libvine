@@ -26,11 +26,12 @@ pub fn run(args: []const []const u8, default_config_path: []const u8) !void {
 
 fn handleValidate(args: []const []const u8, default_config_path: []const u8) !void {
     const config_path = try parseConfigPath(args, default_config_path);
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
-    const raw = try std.fs.cwd().readFileAlloc(allocator, config_path, 1024 * 1024);
+    const io = std.Io.Threaded.global_single_threaded.io();
+    const raw = try std.Io.Dir.cwd().readFileAlloc(io, config_path, allocator, .limited(1024 * 1024));
     defer allocator.free(raw);
 
     var cfg = try file_config.parse(allocator, raw);
@@ -79,21 +80,23 @@ pub fn validateFilesystem(config_path: []const u8, identity_path: []const u8) Co
 }
 
 fn validateConfigPath(config_path: []const u8) ConfigError!void {
-    if (!std.fs.path.isAbsolute(config_path)) return ConfigError.InvalidConfigPath;
-    const file = std.fs.openFileAbsolute(config_path, .{}) catch return ConfigError.InvalidConfigPath;
-    defer file.close();
-    const stat = file.stat() catch return ConfigError.InvalidConfigPath;
+    const io = std.Io.Threaded.global_single_threaded.io();
+    if (!std.Io.Dir.path.isAbsolute(config_path)) return ConfigError.InvalidConfigPath;
+    const file = std.Io.Dir.openFileAbsolute(io, config_path, .{}) catch return ConfigError.InvalidConfigPath;
+    defer file.close(io);
+    const stat = file.stat(io) catch return ConfigError.InvalidConfigPath;
     if (stat.kind != .file) return ConfigError.InvalidConfigPath;
-    if ((stat.mode & 0o022) != 0) return ConfigError.InvalidConfigPermissions;
+    if ((stat.permissions.toMode() & 0o022) != 0) return ConfigError.InvalidConfigPermissions;
 }
 
 fn validateIdentityPath(identity_path: []const u8) ConfigError!void {
-    if (!std.fs.path.isAbsolute(identity_path)) return ConfigError.InvalidIdentityPath;
-    const file = std.fs.openFileAbsolute(identity_path, .{}) catch return ConfigError.InvalidIdentityPath;
-    defer file.close();
-    const stat = file.stat() catch return ConfigError.InvalidIdentityPath;
+    const io = std.Io.Threaded.global_single_threaded.io();
+    if (!std.Io.Dir.path.isAbsolute(identity_path)) return ConfigError.InvalidIdentityPath;
+    const file = std.Io.Dir.openFileAbsolute(io, identity_path, .{}) catch return ConfigError.InvalidIdentityPath;
+    defer file.close(io);
+    const stat = file.stat(io) catch return ConfigError.InvalidIdentityPath;
     if (stat.kind != .file) return ConfigError.InvalidIdentityPath;
-    if ((stat.mode & 0o777) != identity_store.expected_file_mode) return ConfigError.InvalidIdentityPermissions;
+    if ((stat.permissions.toMode() & 0o777) != identity_store.expected_file_mode) return ConfigError.InvalidIdentityPermissions;
 }
 
 test "config subcommands parse correctly" {
@@ -116,7 +119,7 @@ test "validate accepts a well formed config file" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const dir_path = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const dir_path = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(dir_path);
 
     const identity_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/identity", .{dir_path});
@@ -145,9 +148,9 @@ test "validate accepts a well formed config file" {
     );
     defer std.testing.allocator.free(config_body);
 
-    const config_file = try tmp.dir.createFile("vine.toml", .{ .truncate = true, .mode = 0o600 });
-    defer config_file.close();
-    try config_file.writeAll(config_body);
+    const config_file = try tmp.dir.createFile(std.testing.io, "vine.toml", .{ .truncate = true, .permissions = .fromMode(0o600) });
+    defer config_file.close(std.testing.io);
+    try config_file.writeStreamingAll(std.testing.io, config_body);
 
     const config_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/vine.toml", .{dir_path});
     defer std.testing.allocator.free(config_path);
@@ -159,7 +162,7 @@ test "validate rejects tun names that cannot be loaded into runtime state" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const dir_path = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const dir_path = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(dir_path);
 
     const identity_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/identity", .{dir_path});
@@ -183,9 +186,9 @@ test "validate rejects tun names that cannot be loaded into runtime state" {
     );
     defer std.testing.allocator.free(config_body);
 
-    const config_file = try tmp.dir.createFile("vine.toml", .{ .truncate = true, .mode = 0o600 });
-    defer config_file.close();
-    try config_file.writeAll(config_body);
+    const config_file = try tmp.dir.createFile(std.testing.io, "vine.toml", .{ .truncate = true, .permissions = .fromMode(0o600) });
+    defer config_file.close(std.testing.io);
+    try config_file.writeStreamingAll(std.testing.io, config_body);
 
     const config_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/vine.toml", .{dir_path});
     defer std.testing.allocator.free(config_path);
@@ -200,15 +203,15 @@ test "validate rejects overlapping allowed peer prefixes before startup" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const dir_path = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const dir_path = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(dir_path);
 
     const identity_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/identity", .{dir_path});
     defer std.testing.allocator.free(identity_path);
     _ = try identity_store.generateAndWrite(identity_path);
 
-    const peer_a = [_]u8{0x41} ** 32;
-    const peer_b = [_]u8{0x42} ** 32;
+    const peer_a: [32]u8 = @splat(0x41);
+    const peer_b: [32]u8 = @splat(0x42);
     const peer_a_hex = std.fmt.bytesToHex(peer_a, .lower);
     const peer_b_hex = std.fmt.bytesToHex(peer_b, .lower);
 
@@ -239,9 +242,9 @@ test "validate rejects overlapping allowed peer prefixes before startup" {
     );
     defer std.testing.allocator.free(config_body);
 
-    const config_file = try tmp.dir.createFile("vine.toml", .{ .truncate = true, .mode = 0o600 });
-    defer config_file.close();
-    try config_file.writeAll(config_body);
+    const config_file = try tmp.dir.createFile(std.testing.io, "vine.toml", .{ .truncate = true, .permissions = .fromMode(0o600) });
+    defer config_file.close(std.testing.io);
+    try config_file.writeStreamingAll(std.testing.io, config_body);
 
     const config_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/vine.toml", .{dir_path});
     defer std.testing.allocator.free(config_path);
@@ -263,14 +266,14 @@ test "validate rejects identity files with broad permissions" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const dir_path = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const dir_path = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(dir_path);
 
     const identity_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/identity", .{dir_path});
     defer std.testing.allocator.free(identity_path);
-    const file = try tmp.dir.createFile("identity", .{ .truncate = true, .mode = 0o644 });
-    defer file.close();
-    try file.writeAll("format=placeholder\n");
+    const file = try tmp.dir.createFile(std.testing.io, "identity", .{ .truncate = true, .permissions = .fromMode(0o644) });
+    defer file.close(std.testing.io);
+    try file.writeStreamingAll(std.testing.io, "format=placeholder\n");
 
     try std.testing.expectError(
         ConfigError.InvalidIdentityPermissions,

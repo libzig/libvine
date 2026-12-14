@@ -102,8 +102,8 @@ test "DiceAdapter creates and removes ICE agents" {
     var adapter = DiceAdapter.init(allocator);
     defer adapter.deinit();
 
-    const peer_a = types.PeerId.init([_]u8{0xd1} ** types.peer_id_len);
-    const peer_b = types.PeerId.init([_]u8{0xd2} ** types.peer_id_len);
+    const peer_a = types.PeerId.init(@splat(0xd1));
+    const peer_b = types.PeerId.init(@splat(0xd2));
 
     const id_a = try adapter.createAgent(peer_a);
     const id_b = try adapter.createAgent(peer_b);
@@ -125,7 +125,7 @@ test "DiceAdapter agent IDs increment" {
     var adapter = DiceAdapter.init(allocator);
     defer adapter.deinit();
 
-    const peer = types.PeerId.init([_]u8{0xd3} ** types.peer_id_len);
+    const peer = types.PeerId.init(@splat(0xd3));
     const id1 = try adapter.createAgent(peer);
     const id2 = try adapter.createAgent(peer);
     try std.testing.expect(id2 > id1);
@@ -136,7 +136,7 @@ test "DiceAdapter removeAgent is idempotent" {
     var adapter = DiceAdapter.init(allocator);
     defer adapter.deinit();
 
-    const peer = types.PeerId.init([_]u8{0xd4} ** types.peer_id_len);
+    const peer = types.PeerId.init(@splat(0xd4));
     const id = try adapter.createAgent(peer);
     adapter.removeAgent(id);
     adapter.removeAgent(id); // second remove is a no-op

@@ -79,7 +79,7 @@ test "session send paths enforce frame kinds and payload bounds" {
     try std.testing.expectEqual(types.PacketKind.control, control.header.kind);
     try std.testing.expect(control.header.flags.control_priority);
 
-    const packet = [_]u8{ 0x45, 0x00, 0x00, 0x14 } ++ ([_]u8{0} ** 16);
+    const packet = [_]u8{ 0x45, 0x00, 0x00, 0x14 } ++ @as([16]u8, @splat(0));
     const data_frame = try session.sendPacket(allocator, &packet);
     defer allocator.free(data_frame.payload);
     try std.testing.expectEqual(types.PacketKind.data, data_frame.header.kind);
@@ -105,7 +105,7 @@ test "session receive demux routes control and packet payloads" {
     const received_control = try session.receive(control.header, control.payload);
     try std.testing.expectEqual(types.PacketKind.control, std.meta.activeTag(received_control));
 
-    const packet = [_]u8{ 0x45, 0x00, 0x00, 0x14 } ++ ([_]u8{0} ** 16);
+    const packet = [_]u8{ 0x45, 0x00, 0x00, 0x14 } ++ @as([16]u8, @splat(0));
     const data_frame = try session.sendPacket(allocator, &packet);
     defer allocator.free(data_frame.payload);
     const received_data = try session.receive(data_frame.header, data_frame.payload);

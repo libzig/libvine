@@ -25,13 +25,8 @@ pub const RuntimeConfig = struct {
 };
 
 pub fn load(allocator: std.mem.Allocator, config_path: []const u8) !RuntimeConfig {
-    const file = if (std.fs.path.isAbsolute(config_path))
-        try std.fs.openFileAbsolute(config_path, .{})
-    else
-        try std.fs.cwd().openFile(config_path, .{});
-    defer file.close();
-
-    const raw = try file.readToEndAlloc(allocator, 1024 * 1024);
+    const io = std.Io.Threaded.global_single_threaded.io();
+    const raw = try std.Io.Dir.cwd().readFileAlloc(io, config_path, allocator, .limited(1024 * 1024));
     defer allocator.free(raw);
 
     var parsed = try file_config.parse(allocator, raw);
@@ -95,7 +90,7 @@ fn loadTunConfig(tun: file_config.FileConfig.TunSection) !linux.tun.TunConfig {
 fn parseIfName(name: []const u8) ![16]u8 {
     if (name.len == 0 or name.len >= 16) return error.InvalidConfig;
 
-    var ifname = [_]u8{0} ** 16;
+    var ifname: [16]u8 = @splat(0);
     @memcpy(ifname[0..name.len], name);
     return ifname;
 }
@@ -129,7 +124,7 @@ fn loadBootstrapPeers(allocator: std.mem.Allocator, bootstrap_peers: []const fil
         allocator.free(peers);
     }
 
-    for (peers) |*peer| peer.* = .{ .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len), .address = "" };
+    for (peers) |*peer| peer.* = .{ .peer_id = core.types.PeerId.init(@splat(0)), .address = "" };
     for (bootstrap_peers, 0..) |peer, i| {
         peers[i] = .{
             .peer_id = try parsePeerId(peer.peer_id),
@@ -215,14 +210,14 @@ test "runtime config module captures a node config translation target" {
         .node_config = .{
             .network_id = try @import("../core/types.zig").NetworkId.init("devnet"),
             .tun = .{
-                .ifname = [_]u8{ 'v', 'n', '0', 0 } ++ ([_]u8{0} ** 12),
+                .ifname = [_]u8{ 'v', 'n', '0', 0 } ++ @as([12]u8, @splat(0)),
                 .local_address = @import("../core/types.zig").VineAddress.init(.{ 10, 42, 0, 1 }),
                 .prefix_len = 24,
             },
         },
         .local_membership = .{
             .network_id = try @import("../core/types.zig").NetworkId.init("devnet"),
-            .peer_id = @import("../core/types.zig").PeerId.init(.{0x42} ** @import("../core/types.zig").peer_id_len),
+            .peer_id = @import("../core/types.zig").PeerId.init(@splat(0x42)),
             .prefix = try @import("../core/types.zig").VinePrefix.parse("10.42.0.0/24"),
             .epoch = @import("../core/types.zig").MembershipEpoch.init(1),
             .attached_at_ms = 0,
@@ -242,7 +237,7 @@ test "runtime config loads node config from persisted config and identity files"
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const root = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const root = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(root);
     const identity_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/identity", .{root});
     defer std.testing.allocator.free(identity_path);
@@ -281,7 +276,7 @@ test "runtime config loads node config from persisted config and identity files"
     );
     defer std.testing.allocator.free(config_body);
 
-    try tmp.dir.writeFile(.{ .sub_path = "vine.toml", .data = config_body });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "vine.toml", .data = config_body });
 
     var loaded = try load(std.testing.allocator, config_path);
     defer loaded.deinit(std.testing.allocator);
@@ -306,14 +301,14 @@ test "runtime config translates multiple configured peers into startup state" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const root = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const root = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(root);
     const identity_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/identity", .{root});
     defer std.testing.allocator.free(identity_path);
     _ = try identity_store.generateAndWrite(identity_path);
 
-    const peer_a = core.types.PeerId.init(.{0x41} ** core.types.peer_id_len);
-    const peer_b = core.types.PeerId.init(.{0x42} ** core.types.peer_id_len);
+    const peer_a = core.types.PeerId.init(@splat(0x41));
+    const peer_b = core.types.PeerId.init(@splat(0x42));
 
     const config_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/vine.toml", .{root});
     defer std.testing.allocator.free(config_path);
@@ -356,7 +351,7 @@ test "runtime config translates multiple configured peers into startup state" {
         .{ identity_path, peer_a, peer_b, peer_a, peer_b },
     );
     defer std.testing.allocator.free(config_body);
-    try tmp.dir.writeFile(.{ .sub_path = "vine.toml", .data = config_body });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "vine.toml", .data = config_body });
 
     var loaded = try load(std.testing.allocator, config_path);
     defer loaded.deinit(std.testing.allocator);
@@ -374,7 +369,7 @@ test "runtime config keeps identity and configured prefix as distinct concerns" 
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const root = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const root = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(root);
     const identity_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/identity", .{root});
     defer std.testing.allocator.free(identity_path);
@@ -418,8 +413,8 @@ test "runtime config keeps identity and configured prefix as distinct concerns" 
     );
     defer std.testing.allocator.free(config_b);
 
-    try tmp.dir.writeFile(.{ .sub_path = "a.toml", .data = config_a });
-    try tmp.dir.writeFile(.{ .sub_path = "b.toml", .data = config_b });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "a.toml", .data = config_a });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "b.toml", .data = config_b });
 
     var loaded_a = try load(std.testing.allocator, config_a_path);
     defer loaded_a.deinit(std.testing.allocator);
@@ -435,7 +430,7 @@ test "runtime config rejects bootstrap peers with duplicate identities or empty 
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const root = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const root = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(root);
     const identity_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/identity", .{root});
     defer std.testing.allocator.free(identity_path);
@@ -467,7 +462,7 @@ test "runtime config rejects bootstrap peers with duplicate identities or empty 
         .{ identity_path, stored.bound.peer_id, stored.bound.peer_id },
     );
     defer std.testing.allocator.free(config_body);
-    try tmp.dir.writeFile(.{ .sub_path = "vine.toml", .data = config_body });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "vine.toml", .data = config_body });
 
     try std.testing.expectError(error.InvalidConfig, load(std.testing.allocator, config_path));
 }
@@ -476,14 +471,14 @@ test "runtime config rejects overlapping configured peer prefixes" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const root = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const root = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(root);
     const identity_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/identity", .{root});
     defer std.testing.allocator.free(identity_path);
     _ = try identity_store.generateAndWrite(identity_path);
 
-    const peer_a = core.types.PeerId.init(.{0x41} ** core.types.peer_id_len);
-    const peer_b = core.types.PeerId.init(.{0x42} ** core.types.peer_id_len);
+    const peer_a = core.types.PeerId.init(@splat(0x41));
+    const peer_b = core.types.PeerId.init(@splat(0x42));
 
     const config_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/bad.toml", .{root});
     defer std.testing.allocator.free(config_path);
@@ -513,7 +508,7 @@ test "runtime config rejects overlapping configured peer prefixes" {
         .{ identity_path, peer_a, peer_b },
     );
     defer std.testing.allocator.free(config_body);
-    try tmp.dir.writeFile(.{ .sub_path = "bad.toml", .data = config_body });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "bad.toml", .data = config_body });
 
     try std.testing.expectError(error.InvalidConfig, load(std.testing.allocator, config_path));
 }

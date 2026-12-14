@@ -2,7 +2,7 @@ const types = @import("../core/types.zig");
 
 pub const InstalledRoute = struct {
     prefix: types.VinePrefix,
-    ifname: [16]u8 = [_]u8{0} ** 16,
+    ifname: [16]u8 = @splat(0),
     active: bool = false,
 };
 
@@ -20,7 +20,7 @@ test "route install and withdraw target the tun interface" {
     var route = InstalledRoute{
         .prefix = try types.VinePrefix.parse("10.9.0.0/24"),
     };
-    var ifname: [16]u8 = [_]u8{0} ** 16;
+    var ifname: [16]u8 = @splat(0);
     ifname[0] = 'v';
     ifname[1] = 'n';
     ifname[2] = '0';

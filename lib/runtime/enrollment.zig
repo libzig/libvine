@@ -79,7 +79,7 @@ fn prefixEql(left: core.types.VinePrefix, right: core.types.VinePrefix) bool {
 }
 
 test "enrollment state captures local membership and admission policy" {
-    const peer = core.types.PeerId.init(.{0x44} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x44));
     const state = EnrollmentState{
         .local_membership = .{
             .network_id = try core.types.NetworkId.init("devnet"),
@@ -99,8 +99,8 @@ test "enrollment state captures local membership and admission policy" {
 }
 
 test "enrollment state enforces allowlist by peer id" {
-    const peer_a = core.types.PeerId.init(.{0x11} ** core.types.peer_id_len);
-    const peer_b = core.types.PeerId.init(.{0x22} ** core.types.peer_id_len);
+    const peer_a = core.types.PeerId.init(@splat(0x11));
+    const peer_b = core.types.PeerId.init(@splat(0x22));
     const state = EnrollmentState{
         .local_membership = .{
             .network_id = try core.types.NetworkId.init("devnet"),
@@ -120,8 +120,8 @@ test "enrollment state enforces allowlist by peer id" {
 }
 
 test "enrollment state binds one configured prefix per allowed peer" {
-    const peer_a = core.types.PeerId.init(.{0x11} ** core.types.peer_id_len);
-    const peer_b = core.types.PeerId.init(.{0x22} ** core.types.peer_id_len);
+    const peer_a = core.types.PeerId.init(@splat(0x11));
+    const peer_b = core.types.PeerId.init(@splat(0x22));
     const state = EnrollmentState{
         .local_membership = .{
             .network_id = try core.types.NetworkId.init("devnet"),
@@ -144,7 +144,7 @@ test "enrollment state binds one configured prefix per allowed peer" {
 }
 
 test "enrollment state advertises local membership on startup" {
-    const peer = core.types.PeerId.init(.{0x33} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x33));
     const state = EnrollmentState{
         .local_membership = .{
             .network_id = try core.types.NetworkId.init("devnet"),
@@ -163,8 +163,8 @@ test "enrollment state advertises local membership on startup" {
 }
 
 test "enrollment state refreshes remote memberships from control plane updates" {
-    const peer_a = core.types.PeerId.init(.{0x11} ** core.types.peer_id_len);
-    const peer_b = core.types.PeerId.init(.{0x22} ** core.types.peer_id_len);
+    const peer_a = core.types.PeerId.init(@splat(0x11));
+    const peer_b = core.types.PeerId.init(@splat(0x22));
     var memberships = [_]core.membership.PeerMembership{
         .{
             .peer_id = peer_a,
@@ -204,7 +204,7 @@ test "enrollment state refreshes remote memberships from control plane updates" 
 }
 
 test "enrollment state rejects peers from the wrong network id" {
-    const peer = core.types.PeerId.init(.{0x11} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x11));
     var memberships = [_]core.membership.PeerMembership{std.mem.zeroes(core.membership.PeerMembership)};
     const state = EnrollmentState{
         .local_membership = .{
@@ -231,7 +231,7 @@ test "enrollment state rejects peers from the wrong network id" {
 }
 
 test "enrollment state rejects peers claiming the wrong configured prefix" {
-    const peer = core.types.PeerId.init(.{0x11} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x11));
     var memberships = [_]core.membership.PeerMembership{std.mem.zeroes(core.membership.PeerMembership)};
     const state = EnrollmentState{
         .local_membership = .{
@@ -260,7 +260,7 @@ test "enrollment state rejects peers claiming the wrong configured prefix" {
 }
 
 test "enrollment state withdraws remote membership cleanly" {
-    const peer = core.types.PeerId.init(.{0x66} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x66));
     var memberships = [_]core.membership.PeerMembership{
         .{
             .peer_id = peer,
@@ -287,7 +287,7 @@ test "enrollment state withdraws remote membership cleanly" {
 }
 
 test "enrollment state converts accepted membership into route table entry" {
-    const peer = core.types.PeerId.init(.{0x77} ** core.types.peer_id_len);
+    const peer = core.types.PeerId.init(@splat(0x77));
     const state = EnrollmentState{
         .local_membership = .{
             .network_id = try core.types.NetworkId.init("devnet"),

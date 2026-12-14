@@ -38,15 +38,17 @@ pub const Runtime = struct {
         const argv = try buildBackgroundArgv(allocator, exe_path, config_path);
         defer allocator.free(argv);
 
-        var child = std.process.Child.init(argv, allocator);
-        child.stdin_behavior = .Ignore;
-        child.stdout_behavior = .Ignore;
-        child.stderr_behavior = .Ignore;
-        try child.spawn();
+        const io = std.Io.Threaded.global_single_threaded.io();
+        const child = try std.process.spawn(io, .{
+            .argv = argv,
+            .stdin = .ignore,
+            .stdout = .ignore,
+            .stderr = .ignore,
+        });
 
         self.pid = child.id;
         self.phase = .running;
-        return child.id;
+        return child.id.?;
     }
 
     pub fn stop(self: *Runtime) ShutdownError!void {
@@ -65,9 +67,10 @@ pub const Runtime = struct {
     }
 
     pub fn writeStateFile(self: *const Runtime, allocator: std.mem.Allocator) !void {
+        const io = std.Io.Threaded.global_single_threaded.io();
         try ensureParentDir(self.paths.state_path);
-        const file = try std.fs.createFileAbsolute(self.paths.state_path, .{ .truncate = true, .mode = 0o600 });
-        defer file.close();
+        const file = try std.Io.Dir.createFileAbsolute(io, self.paths.state_path, .{ .truncate = true, .permissions = .fromMode(0o600) });
+        defer file.close(io);
 
         const phase_text = @tagName(self.phase);
         const config_path = self.config_path orelse "";
@@ -78,21 +81,23 @@ pub const Runtime = struct {
             .{ phase_text, pid, config_path },
         );
         defer allocator.free(body);
-        try file.writeAll(body);
+        try file.writeStreamingAll(io, body);
     }
 
     pub fn writePidFile(self: *const Runtime, allocator: std.mem.Allocator) !void {
+        const io = std.Io.Threaded.global_single_threaded.io();
         try ensureParentDir(self.paths.pidfile_path);
-        const file = try std.fs.createFileAbsolute(self.paths.pidfile_path, .{ .truncate = true, .mode = 0o600 });
-        defer file.close();
+        const file = try std.Io.Dir.createFileAbsolute(io, self.paths.pidfile_path, .{ .truncate = true, .permissions = .fromMode(0o600) });
+        defer file.close(io);
 
         const body = try std.fmt.allocPrint(allocator, "{d}\n", .{self.pid orelse 0});
         defer allocator.free(body);
-        try file.writeAll(body);
+        try file.writeStreamingAll(io, body);
     }
 
     pub fn removePidFile(self: *const Runtime) !void {
-        std.fs.deleteFileAbsolute(self.paths.pidfile_path) catch |err| switch (err) {
+        const io = std.Io.Threaded.global_single_threaded.io();
+        std.Io.Dir.deleteFileAbsolute(io, self.paths.pidfile_path) catch |err| switch (err) {
             error.FileNotFound => {},
             else => return err,
         };
@@ -166,13 +171,8 @@ pub fn buildBackgroundArgv(allocator: std.mem.Allocator, exe_path: []const u8, c
 }
 
 pub fn readStateFile(allocator: std.mem.Allocator, state_path: []const u8) !Snapshot {
-    const file = if (std.fs.path.isAbsolute(state_path))
-        try std.fs.openFileAbsolute(state_path, .{})
-    else
-        try std.fs.cwd().openFile(state_path, .{});
-    defer file.close();
-
-    const data = try file.readToEndAlloc(allocator, 4096);
+    const io = std.Io.Threaded.global_single_threaded.io();
+    const data = try std.Io.Dir.cwd().readFileAlloc(io, state_path, allocator, .limited(4096));
     defer allocator.free(data);
 
     var snapshot = Snapshot{
@@ -222,10 +222,8 @@ pub fn deinitSnapshot(allocator: std.mem.Allocator, snapshot: *Snapshot) void {
 }
 
 pub fn readPidFile(allocator: std.mem.Allocator, pidfile_path: []const u8) !std.process.Child.Id {
-    const file = try std.fs.openFileAbsolute(pidfile_path, .{});
-    defer file.close();
-
-    const data = try file.readToEndAlloc(allocator, 64);
+    const io = std.Io.Threaded.global_single_threaded.io();
+    const data = try std.Io.Dir.cwd().readFileAlloc(io, pidfile_path, allocator, .limited(64));
     defer allocator.free(data);
 
     return std.fmt.parseInt(std.process.Child.Id, std.mem.trim(u8, data, " \t\r\n"), 10);
@@ -235,7 +233,7 @@ pub fn requestShutdown(pid: std.process.Child.Id) !void {
     try std.posix.kill(pid, std.posix.SIG.TERM);
 }
 
-pub fn shutdownSignal() u8 {
+pub fn shutdownSignal() std.posix.SIG {
     return std.posix.SIG.TERM;
 }
 
@@ -243,7 +241,7 @@ pub fn requestReload(pid: std.process.Child.Id) !void {
     try std.posix.kill(pid, std.posix.SIG.HUP);
 }
 
-pub fn reloadSignal() u8 {
+pub fn reloadSignal() std.posix.SIG {
     return std.posix.SIG.HUP;
 }
 
@@ -251,7 +249,7 @@ pub fn requestDiagnostics(pid: std.process.Child.Id) !void {
     try std.posix.kill(pid, std.posix.SIG.USR1);
 }
 
-pub fn diagnosticsSignal() u8 {
+pub fn diagnosticsSignal() std.posix.SIG {
     return std.posix.SIG.USR1;
 }
 
@@ -263,15 +261,16 @@ fn parsePhase(value: []const u8) ?DaemonPhase {
 }
 
 fn ensureParentDir(path: []const u8) !void {
-    const dirname = std.fs.path.dirname(path) orelse return;
+    const dirname = std.Io.Dir.path.dirname(path) orelse return;
     if (dirname.len == 0) return;
 
-    if (std.fs.path.isAbsolute(path)) {
-        var root = try std.fs.openDirAbsolute("/", .{});
-        defer root.close();
-        try root.makePath(dirname[1..]);
+    const io = std.Io.Threaded.global_single_threaded.io();
+    if (std.Io.Dir.path.isAbsolute(path)) {
+        var root = try std.Io.Dir.openDirAbsolute(io, "/", .{});
+        defer root.close(io);
+        try root.createDirPath(io, dirname[1..]);
     } else {
-        try std.fs.cwd().makePath(dirname);
+        try std.Io.Dir.cwd().createDirPath(io, dirname);
     }
 }
 
@@ -329,7 +328,7 @@ test "daemon runtime writes and reads state snapshots" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const tmp_path = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const tmp_path = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(tmp_path);
     const state_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/state/runtime.state", .{tmp_path});
     defer std.testing.allocator.free(state_path);
@@ -355,7 +354,7 @@ test "daemon runtime writes reads and removes pidfiles" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const tmp_path = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const tmp_path = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(tmp_path);
     const pidfile_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/run/vine.pid", .{tmp_path});
     defer std.testing.allocator.free(pidfile_path);
@@ -372,7 +371,7 @@ test "daemon runtime writes reads and removes pidfiles" {
     try std.testing.expectEqual(@as(std.process.Child.Id, 31337), pid);
 
     try runtime.removePidFile();
-    try std.testing.expectError(error.FileNotFound, std.fs.openFileAbsolute(pidfile_path, .{}));
+    try std.testing.expectError(error.FileNotFound, std.Io.Dir.openFileAbsolute(std.testing.io, pidfile_path, .{}));
 }
 
 test "daemon runtime uses sigterm for clean shutdown requests" {
@@ -418,20 +417,20 @@ test "daemon state file rejects duplicates unknown keys and missing phase" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    try tmp.dir.writeFile(.{
+    try tmp.dir.writeFile(std.testing.io, .{
         .sub_path = "dup.txt",
         .data = "phase=running\nphase=stopped\n",
     });
-    try tmp.dir.writeFile(.{
+    try tmp.dir.writeFile(std.testing.io, .{
         .sub_path = "unknown.txt",
         .data = "phase=running\nbogus=yes\n",
     });
-    try tmp.dir.writeFile(.{
+    try tmp.dir.writeFile(std.testing.io, .{
         .sub_path = "missing.txt",
         .data = "pid=9\nconfig_path=/etc/libvine/vine.toml\n",
     });
 
-    const root = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const root = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(root);
     const dup_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/dup.txt", .{root});
     defer std.testing.allocator.free(dup_path);
@@ -449,7 +448,7 @@ test "daemon runtime full foreground start stop restart cycle" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const root = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const root = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(root);
     const pidfile = try std.fmt.allocPrint(std.testing.allocator, "{s}/vine.pid", .{root});
     defer std.testing.allocator.free(pidfile);
@@ -495,7 +494,7 @@ test "daemon runtime state persists across write and read" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const root = try tmp.dir.realpathAlloc(allocator, ".");
+    const root = try tmp.dir.realPathFileAlloc(std.testing.io, ".", allocator);
     defer allocator.free(root);
     const state_path = try std.fmt.allocPrint(allocator, "{s}/state.txt", .{root});
     defer allocator.free(state_path);

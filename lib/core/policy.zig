@@ -34,8 +34,8 @@ pub const PrefixPolicy = struct {
 };
 
 test "AdmissionPolicy only allows configured peers" {
-    const peer_a = types.PeerId.init(.{1} ** types.peer_id_len);
-    const peer_b = types.PeerId.init(.{2} ** types.peer_id_len);
+    const peer_a = types.PeerId.init(@splat(1));
+    const peer_b = types.PeerId.init(@splat(2));
     const admission = AdmissionPolicy{
         .allowed_peers = &.{peer_a},
     };
@@ -47,14 +47,14 @@ test "AdmissionPolicy only allows configured peers" {
 test "PrefixPolicy detects overlapping peer prefixes" {
     const flags = membership.PeerPolicyFlags{};
     const peer_a = membership.PeerMembership{
-        .peer_id = types.PeerId.init(.{1} ** types.peer_id_len),
+        .peer_id = types.PeerId.init(@splat(1)),
         .prefix = try types.VinePrefix.parse("10.0.0.0/24"),
         .epoch = types.MembershipEpoch.init(1),
         .flags = flags,
         .announced_at_ms = 1,
     };
     const peer_b = membership.PeerMembership{
-        .peer_id = types.PeerId.init(.{2} ** types.peer_id_len),
+        .peer_id = types.PeerId.init(@splat(2)),
         .prefix = try types.VinePrefix.parse("10.0.0.0/25"),
         .epoch = types.MembershipEpoch.init(1),
         .flags = flags,

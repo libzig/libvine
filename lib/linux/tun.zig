@@ -4,7 +4,7 @@ const VineError = @import("../common/error.zig").VineError;
 const types = @import("../core/types.zig");
 
 pub const TunConfig = struct {
-    ifname: [16]u8 = [_]u8{0} ** 16,
+    ifname: [16]u8 = @splat(0),
     local_address: types.VineAddress,
     prefix_len: u8,
     mtu: u16 = 1400,
@@ -24,6 +24,7 @@ const IFF_RUNNING: u16 = 0x0040;
 const IfreqData = extern union {
     flags: u16,
     addr: linux.sockaddr,
+    addr_in: linux.sockaddr.in,
     mtu: i32,
     padding: [24]u8,
 };
@@ -35,7 +36,7 @@ const KernelIfreq = extern struct {
 
 pub const TunDevice = struct {
     fd: i32 = -1,
-    ifname: [16]u8 = [_]u8{0} ** 16,
+    ifname: [16]u8 = @splat(0),
     config: ?TunConfig = null,
     live: bool = false,
     rx_buffer: []const u8 = &.{},
@@ -44,24 +45,24 @@ pub const TunDevice = struct {
     /// Open a real TUN device via /dev/net/tun.
     /// Requires CAP_NET_ADMIN.
     pub fn open() VineError!TunDevice {
-        const fd = std.posix.open("/dev/net/tun", .{ .ACCMODE = .RDWR, .CLOEXEC = true }, 0) catch |err| {
-            return switch (err) {
-                error.FileNotFound => VineError.LinuxUnavailable,
-                error.AccessDenied => VineError.LinuxPermissionDenied,
-                else => VineError.LinuxUnavailable,
-            };
+        const open_rc = linux.open("/dev/net/tun", .{ .ACCMODE = .RDWR, .CLOEXEC = true }, 0);
+        const fd: i32 = switch (linux.errno(open_rc)) {
+            .SUCCESS => @intCast(open_rc),
+            .NOENT => return VineError.LinuxUnavailable,
+            .ACCES, .PERM => return VineError.LinuxPermissionDenied,
+            else => return VineError.LinuxUnavailable,
         };
 
         var ifr: KernelIfreq = std.mem.zeroes(KernelIfreq);
         ifr.data = .{ .flags = IFF_TUN | IFF_NO_PI };
 
-        const rc = linux.ioctl(@intCast(fd), TUNSETIFF, @intFromPtr(&ifr));
+        const rc = linux.ioctl(fd, TUNSETIFF, @intFromPtr(&ifr));
         if (@as(isize, @bitCast(rc)) < 0) {
-            std.posix.close(fd);
+            _ = linux.close(fd);
             return VineError.LinuxUnavailable;
         }
 
-        return .{ .fd = @intCast(fd), .ifname = ifr.name, .live = true };
+        return .{ .fd = fd, .ifname = ifr.name, .live = true };
     }
 
     /// Open a stub TUN device for testing (no syscalls).
@@ -75,7 +76,7 @@ pub const TunDevice = struct {
 
     pub fn close(self: *TunDevice) void {
         if (self.live and self.fd >= 0) {
-            std.posix.close(@intCast(self.fd));
+            _ = linux.close(self.fd);
         }
         self.fd = -1;
         self.live = false;
@@ -94,9 +95,15 @@ pub const TunDevice = struct {
         self.bringUp() catch {};
     }
 
+    fn openInetSocket() ?i32 {
+        const rc = linux.socket(linux.AF.INET, linux.SOCK.DGRAM, 0);
+        if (linux.errno(rc) != .SUCCESS) return null;
+        return @intCast(rc);
+    }
+
     fn applyAddress(self: *TunDevice, config: TunConfig) !void {
-        const sock = std.posix.socket(linux.AF.INET, linux.SOCK.DGRAM, 0) catch return;
-        defer std.posix.close(sock);
+        const sock = openInetSocket() orelse return;
+        defer _ = linux.close(sock);
 
         const addr_bytes = config.local_address.octets;
 
@@ -106,8 +113,8 @@ pub const TunDevice = struct {
         var sa: linux.sockaddr.in = std.mem.zeroes(linux.sockaddr.in);
         sa.family = linux.AF.INET;
         sa.addr = @bitCast(addr_bytes);
-        ifr_addr.data = .{ .addr = @bitCast(sa) };
-        _ = linux.ioctl(@intCast(sock), SIOCSIFADDR, @intFromPtr(&ifr_addr));
+        ifr_addr.data = .{ .addr_in = sa };
+        _ = linux.ioctl(sock, SIOCSIFADDR, @intFromPtr(&ifr_addr));
 
         // Set netmask
         var ifr_mask: KernelIfreq = std.mem.zeroes(KernelIfreq);
@@ -116,29 +123,29 @@ pub const TunDevice = struct {
         mask_sa.family = linux.AF.INET;
         const mask: u32 = if (config.prefix_len >= 32) 0xFFFFFFFF else ~(@as(u32, 0)) << @intCast(32 - config.prefix_len);
         mask_sa.addr = @bitCast(std.mem.nativeToBig(u32, mask));
-        ifr_mask.data = .{ .addr = @bitCast(mask_sa) };
-        _ = linux.ioctl(@intCast(sock), SIOCSIFNETMASK, @intFromPtr(&ifr_mask));
+        ifr_mask.data = .{ .addr_in = mask_sa };
+        _ = linux.ioctl(sock, SIOCSIFNETMASK, @intFromPtr(&ifr_mask));
     }
 
     fn applyMtu(self: *TunDevice, mtu: u16) !void {
-        const sock = std.posix.socket(linux.AF.INET, linux.SOCK.DGRAM, 0) catch return;
-        defer std.posix.close(sock);
+        const sock = openInetSocket() orelse return;
+        defer _ = linux.close(sock);
 
         var ifr: KernelIfreq = std.mem.zeroes(KernelIfreq);
         ifr.name = self.ifname;
         ifr.data = .{ .mtu = @intCast(mtu) };
-        _ = linux.ioctl(@intCast(sock), SIOCSIFMTU, @intFromPtr(&ifr));
+        _ = linux.ioctl(sock, SIOCSIFMTU, @intFromPtr(&ifr));
     }
 
     fn bringUp(self: *TunDevice) !void {
-        const sock = std.posix.socket(linux.AF.INET, linux.SOCK.DGRAM, 0) catch return;
-        defer std.posix.close(sock);
+        const sock = openInetSocket() orelse return;
+        defer _ = linux.close(sock);
 
         var ifr: KernelIfreq = std.mem.zeroes(KernelIfreq);
         ifr.name = self.ifname;
-        _ = linux.ioctl(@intCast(sock), SIOCGIFFLAGS, @intFromPtr(&ifr));
+        _ = linux.ioctl(sock, SIOCGIFFLAGS, @intFromPtr(&ifr));
         ifr.data = .{ .flags = ifr.data.flags | IFF_UP | IFF_RUNNING };
-        _ = linux.ioctl(@intCast(sock), SIOCSIFFLAGS, @intFromPtr(&ifr));
+        _ = linux.ioctl(sock, SIOCSIFFLAGS, @intFromPtr(&ifr));
     }
 
     /// In-memory test helpers (used by forwarder and tun_runtime tests)
@@ -159,24 +166,26 @@ pub const TunDevice = struct {
     /// Read a packet from the real TUN fd (blocking).
     pub fn readInto(self: *TunDevice, buf: []u8) VineError!usize {
         if (self.fd < 0) return VineError.TransportClosed;
-        const n = std.posix.read(@intCast(self.fd), buf) catch {
+        const rc = linux.read(self.fd, buf.ptr, buf.len);
+        if (linux.errno(rc) != .SUCCESS) {
             return VineError.TransportUnavailable;
-        };
-        return n;
+        }
+        return rc;
     }
 
     /// Write a packet to the real TUN fd.
     pub fn writeFrom(self: *TunDevice, packet: []const u8) VineError!usize {
         if (self.fd < 0) return VineError.TransportClosed;
-        const n = std.posix.write(@intCast(self.fd), packet) catch {
+        const rc = linux.write(self.fd, packet.ptr, packet.len);
+        if (linux.errno(rc) != .SUCCESS) {
             return VineError.TransportUnavailable;
-        };
-        return n;
+        }
+        return rc;
     }
 };
 
 pub const IfReq = struct {
-    name: [16]u8 = [_]u8{0} ** 16,
+    name: [16]u8 = @splat(0),
     flags: u16 = 0,
 };
 

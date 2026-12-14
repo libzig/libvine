@@ -2,7 +2,7 @@ const std = @import("std");
 const libvine = @import("libvine");
 
 fn makeTunName(a: u8, b: u8) [16]u8 {
-    return [_]u8{ 'v', 'n', a, b } ++ ([_]u8{0} ** 12);
+    return [_]u8{ 'v', 'n', a, b } ++ @as([12]u8, @splat(0));
 }
 
 fn makeNode(

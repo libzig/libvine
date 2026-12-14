@@ -77,7 +77,7 @@ pub const SessionManager = struct {
             if (!session.peer_id.eql(peer_id)) continue;
             if (session.preference == .relay) continue;
             session.* = .{
-                .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len),
+                .peer_id = core.types.PeerId.init(@splat(0)),
                 .session_id = .{ .value = 0 },
                 .preference = .relay,
             };
@@ -141,7 +141,7 @@ pub const SessionManager = struct {
 
 test "session manager captures configured peers and session storage" {
     const peer = ManagedPeer{
-        .peer_id = core.types.PeerId.init(.{0x73} ** core.types.peer_id_len),
+        .peer_id = core.types.PeerId.init(@splat(0x73)),
         .relay_capable = true,
     };
     var sessions = [_]core.session_table.ActiveSession{
@@ -161,13 +161,13 @@ test "session manager captures configured peers and session storage" {
 
 test "session manager connects configured peers using mesh reachability" {
     const libmesh = @import("libmesh");
-    const node_id = libmesh.Foundation.NodeId.fromPublicKey([_]u8{0x74} ** 32);
+    const node_id = libmesh.Foundation.NodeId.fromPublicKey(@splat(0x74));
     const peer = ManagedPeer{
         .peer_id = core.types.PeerId.init(node_id.toBytes()),
     };
     var sessions = [_]core.session_table.ActiveSession{
         .{
-            .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0)),
             .session_id = .{ .value = 0 },
             .preference = .relay,
         },
@@ -198,18 +198,18 @@ test "session manager connects configured peers using mesh reachability" {
 
 test "session manager tracks direct sessions" {
     const libmesh = @import("libmesh");
-    const direct_node = libmesh.Foundation.NodeId.fromPublicKey([_]u8{0x75} ** 32);
+    const direct_node = libmesh.Foundation.NodeId.fromPublicKey(@splat(0x75));
     const direct_peer = ManagedPeer{
         .peer_id = core.types.PeerId.init(direct_node.toBytes()),
     };
     var sessions = [_]core.session_table.ActiveSession{
         .{
-            .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0)),
             .session_id = .{ .value = 0 },
             .preference = .relay,
         },
         .{
-            .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0)),
             .session_id = .{ .value = 0 },
             .preference = .relay,
         },
@@ -237,13 +237,13 @@ test "session manager tracks direct sessions" {
 
 test "session manager tracks signaling-assisted sessions" {
     const libmesh = @import("libmesh");
-    const signaling_node = libmesh.Foundation.NodeId.fromPublicKey([_]u8{0x76} ** 32);
+    const signaling_node = libmesh.Foundation.NodeId.fromPublicKey(@splat(0x76));
     const signaling_peer = ManagedPeer{
         .peer_id = core.types.PeerId.init(signaling_node.toBytes()),
     };
     var sessions = [_]core.session_table.ActiveSession{
         .{
-            .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0)),
             .session_id = .{ .value = 0 },
             .preference = .relay,
         },
@@ -271,14 +271,14 @@ test "session manager tracks signaling-assisted sessions" {
 
 test "session manager tracks relay sessions" {
     const libmesh = @import("libmesh");
-    const relay_node = libmesh.Foundation.NodeId.fromPublicKey([_]u8{0x77} ** 32);
+    const relay_node = libmesh.Foundation.NodeId.fromPublicKey(@splat(0x77));
     const relay_peer = ManagedPeer{
         .peer_id = core.types.PeerId.init(relay_node.toBytes()),
         .relay_capable = true,
     };
     var sessions = [_]core.session_table.ActiveSession{
         .{
-            .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0)),
             .session_id = .{ .value = 0 },
             .preference = .direct,
         },
@@ -306,16 +306,16 @@ test "session manager tracks relay sessions" {
 
 test "session manager only accepts relay plans for relay-capable peers" {
     const libmesh = @import("libmesh");
-    const relay_node = libmesh.Foundation.NodeId.fromPublicKey([_]u8{0x78} ** 32);
+    const relay_node = libmesh.Foundation.NodeId.fromPublicKey(@splat(0x78));
     const peer_id = core.types.PeerId.init(relay_node.toBytes());
     var sessions = [_]core.session_table.ActiveSession{
         .{
-            .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0)),
             .session_id = .{ .value = 0 },
             .preference = .direct,
         },
         .{
-            .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len),
+            .peer_id = core.types.PeerId.init(@splat(0)),
             .session_id = .{ .value = 0 },
             .preference = .direct,
         },
@@ -350,13 +350,13 @@ test "session manager only accepts relay plans for relay-capable peers" {
 
 test "session manager prefers direct then signaling then relay at runtime" {
     const peer = ManagedPeer{
-        .peer_id = core.types.PeerId.init(.{0x79} ** core.types.peer_id_len),
+        .peer_id = core.types.PeerId.init(@splat(0x79)),
         .relay_capable = true,
     };
     var sessions = [_]core.session_table.ActiveSession{
-        .{ .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len), .session_id = .{ .value = 0 }, .preference = .relay },
-        .{ .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len), .session_id = .{ .value = 0 }, .preference = .relay },
-        .{ .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len), .session_id = .{ .value = 0 }, .preference = .relay },
+        .{ .peer_id = core.types.PeerId.init(@splat(0)), .session_id = .{ .value = 0 }, .preference = .relay },
+        .{ .peer_id = core.types.PeerId.init(@splat(0)), .session_id = .{ .value = 0 }, .preference = .relay },
+        .{ .peer_id = core.types.PeerId.init(@splat(0)), .session_id = .{ .value = 0 }, .preference = .relay },
     };
     var manager = SessionManager.init(&.{peer}, &sessions);
 
@@ -365,7 +365,7 @@ test "session manager prefers direct then signaling then relay at runtime" {
         .session_id = .{ .value = 10 },
         .plan = .{ .relay = .{
             .peer_id = peer.peer_id,
-            .node_id = @import("libmesh").Foundation.NodeId.fromPublicKey([_]u8{0x79} ** 32),
+            .node_id = @import("libmesh").Foundation.NodeId.fromPublicKey(@splat(0x79)),
         } },
     }));
     try @import("std").testing.expect(manager.trackHandle(peer, .{
@@ -373,7 +373,7 @@ test "session manager prefers direct then signaling then relay at runtime" {
         .session_id = .{ .value = 11 },
         .plan = .{ .signaling_then_direct = .{
             .peer_id = peer.peer_id,
-            .node_id = @import("libmesh").Foundation.NodeId.fromPublicKey([_]u8{0x7A} ** 32),
+            .node_id = @import("libmesh").Foundation.NodeId.fromPublicKey(@splat(0x7A)),
         } },
     }));
     try @import("std").testing.expect(manager.trackHandle(peer, .{
@@ -381,7 +381,7 @@ test "session manager prefers direct then signaling then relay at runtime" {
         .session_id = .{ .value = 12 },
         .plan = .{ .direct = .{
             .peer_id = peer.peer_id,
-            .node_id = @import("libmesh").Foundation.NodeId.fromPublicKey([_]u8{0x7B} ** 32),
+            .node_id = @import("libmesh").Foundation.NodeId.fromPublicKey(@splat(0x7B)),
         } },
     }));
 
@@ -390,7 +390,7 @@ test "session manager prefers direct then signaling then relay at runtime" {
 
 test "session manager promotes sessions when better paths appear" {
     const peer = ManagedPeer{
-        .peer_id = core.types.PeerId.init(.{0x80} ** core.types.peer_id_len),
+        .peer_id = core.types.PeerId.init(@splat(0x80)),
         .relay_capable = true,
     };
     var sessions = [_]core.session_table.ActiveSession{
@@ -412,7 +412,7 @@ test "session manager promotes sessions when better paths appear" {
         .session_id = .{ .value = 22 },
         .plan = .{ .direct = .{
             .peer_id = peer.peer_id,
-            .node_id = @import("libmesh").Foundation.NodeId.fromPublicKey([_]u8{0x80} ** 32),
+            .node_id = @import("libmesh").Foundation.NodeId.fromPublicKey(@splat(0x80)),
         } },
     }));
     try @import("std").testing.expectEqual(@as(u64, 22), manager.preferredSessionForPeer(peer.peer_id).?.session_id.value);
@@ -421,7 +421,7 @@ test "session manager promotes sessions when better paths appear" {
 
 test "session manager falls back to relay when preferred paths die" {
     const peer = ManagedPeer{
-        .peer_id = core.types.PeerId.init(.{0x81} ** core.types.peer_id_len),
+        .peer_id = core.types.PeerId.init(@splat(0x81)),
         .relay_capable = true,
     };
     var sessions = [_]core.session_table.ActiveSession{
@@ -451,21 +451,21 @@ test "session manager falls back to relay when preferred paths die" {
 test "session manager handles churn promotion and failover across reconnects" {
     const libmesh = @import("libmesh");
     const peer = ManagedPeer{
-        .peer_id = core.types.PeerId.init(.{0x83} ** core.types.peer_id_len),
+        .peer_id = core.types.PeerId.init(@splat(0x83)),
         .relay_capable = true,
     };
     const relay_candidate = integration.libmesh_adapter.CandidatePeer{
         .peer_id = peer.peer_id,
-        .node_id = libmesh.Foundation.NodeId.fromPublicKey([_]u8{0x83} ** 32),
+        .node_id = libmesh.Foundation.NodeId.fromPublicKey(@splat(0x83)),
     };
     const direct_candidate = integration.libmesh_adapter.CandidatePeer{
         .peer_id = peer.peer_id,
-        .node_id = libmesh.Foundation.NodeId.fromPublicKey([_]u8{0x84} ** 32),
+        .node_id = libmesh.Foundation.NodeId.fromPublicKey(@splat(0x84)),
     };
     var sessions = [_]core.session_table.ActiveSession{
-        .{ .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len), .session_id = .{ .value = 0 }, .preference = .relay },
-        .{ .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len), .session_id = .{ .value = 0 }, .preference = .relay },
-        .{ .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len), .session_id = .{ .value = 0 }, .preference = .relay },
+        .{ .peer_id = core.types.PeerId.init(@splat(0)), .session_id = .{ .value = 0 }, .preference = .relay },
+        .{ .peer_id = core.types.PeerId.init(@splat(0)), .session_id = .{ .value = 0 }, .preference = .relay },
+        .{ .peer_id = core.types.PeerId.init(@splat(0)), .session_id = .{ .value = 0 }, .preference = .relay },
     };
     var manager = SessionManager.withMesh(
         &.{peer},
@@ -506,14 +506,14 @@ test "session manager handles churn promotion and failover across reconnects" {
 
 test "session manager ignores duplicate configured peers during initial connect" {
     const libmesh = @import("libmesh");
-    const node = libmesh.Foundation.NodeId.fromPublicKey([_]u8{0x85} ** 32);
+    const node = libmesh.Foundation.NodeId.fromPublicKey(@splat(0x85));
     const peer = ManagedPeer{
         .peer_id = core.types.PeerId.init(node.toBytes()),
         .relay_capable = true,
     };
     var sessions = [_]core.session_table.ActiveSession{
-        .{ .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len), .session_id = .{ .value = 0 }, .preference = .relay },
-        .{ .peer_id = core.types.PeerId.init(.{0} ** core.types.peer_id_len), .session_id = .{ .value = 0 }, .preference = .relay },
+        .{ .peer_id = core.types.PeerId.init(@splat(0)), .session_id = .{ .value = 0 }, .preference = .relay },
+        .{ .peer_id = core.types.PeerId.init(@splat(0)), .session_id = .{ .value = 0 }, .preference = .relay },
     };
     var manager = SessionManager.withMesh(
         &.{ peer, peer },

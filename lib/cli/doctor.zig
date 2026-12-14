@@ -11,11 +11,12 @@ pub const DoctorError = cli_config.ConfigError || error{
 pub fn run(args: []const []const u8, default_config_path: []const u8) !void {
     const parsed = try parseArgs(args, default_config_path);
 
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa: std.heap.DebugAllocator(.{}) = .init;
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
-    const raw = try std.fs.cwd().readFileAlloc(allocator, parsed.config_path, 1024 * 1024);
+    const io = std.Io.Threaded.global_single_threaded.io();
+    const raw = try std.Io.Dir.cwd().readFileAlloc(io, parsed.config_path, allocator, .limited(1024 * 1024));
     defer allocator.free(raw);
 
     var cfg = try file_config.parse(allocator, raw);
@@ -76,13 +77,14 @@ fn parseArgs(args: []const []const u8, default_config_path: []const u8) DoctorEr
 }
 
 fn validateTunDevice(path: []const u8) DoctorError!void {
-    const file = if (std.fs.path.isAbsolute(path))
-        std.fs.openFileAbsolute(path, .{}) catch return DoctorError.MissingTunDevice
+    const io = std.Io.Threaded.global_single_threaded.io();
+    const file = if (std.Io.Dir.path.isAbsolute(path))
+        std.Io.Dir.openFileAbsolute(io, path, .{}) catch return DoctorError.MissingTunDevice
     else
-        std.fs.cwd().openFile(path, .{}) catch return DoctorError.MissingTunDevice;
-    defer file.close();
+        std.Io.Dir.cwd().openFile(io, path, .{}) catch return DoctorError.MissingTunDevice;
+    defer file.close(io);
 
-    const stat = file.stat() catch return DoctorError.MissingTunDevice;
+    const stat = file.stat(io) catch return DoctorError.MissingTunDevice;
     if (stat.kind != .file and stat.kind != .character_device) return DoctorError.MissingTunDevice;
 }
 
@@ -103,15 +105,15 @@ test "doctor validates a prepared host layout" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
 
-    const dir_path = try tmp.dir.realpathAlloc(std.testing.allocator, ".");
+    const dir_path = try tmp.dir.realPathFileAlloc(std.testing.io, ".", std.testing.allocator);
     defer std.testing.allocator.free(dir_path);
 
     const identity_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/alpha.identity", .{dir_path});
     defer std.testing.allocator.free(identity_path);
     const alpha_identity = try identity_store.generateAndWrite(identity_path);
 
-    const beta_identity = try identity_store.fromSeed([_]u8{0x44} ** 32);
-    const relay_identity = try identity_store.fromSeed([_]u8{0x55} ** 32);
+    const beta_identity = try identity_store.fromSeed(@splat(0x44));
+    const relay_identity = try identity_store.fromSeed(@splat(0x55));
 
     const config_body = try std.fmt.allocPrint(
         std.testing.allocator,
@@ -149,15 +151,15 @@ test "doctor validates a prepared host layout" {
     );
     defer std.testing.allocator.free(config_body);
 
-    const config_file = try tmp.dir.createFile("vine.toml", .{ .truncate = true, .mode = 0o600 });
-    defer config_file.close();
-    try config_file.writeAll(config_body);
+    const config_file = try tmp.dir.createFile(std.testing.io, "vine.toml", .{ .truncate = true, .permissions = .fromMode(0o600) });
+    defer config_file.close(std.testing.io);
+    try config_file.writeStreamingAll(std.testing.io, config_body);
 
     const config_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/vine.toml", .{dir_path});
     defer std.testing.allocator.free(config_path);
 
-    const tun_file = try tmp.dir.createFile("tun-device", .{ .truncate = true, .mode = 0o600 });
-    defer tun_file.close();
+    const tun_file = try tmp.dir.createFile(std.testing.io, "tun-device", .{ .truncate = true, .permissions = .fromMode(0o600) });
+    defer tun_file.close(std.testing.io);
 
     const tun_path = try std.fmt.allocPrint(std.testing.allocator, "{s}/tun-device", .{dir_path});
     defer std.testing.allocator.free(tun_path);

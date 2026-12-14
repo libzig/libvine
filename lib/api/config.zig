@@ -37,7 +37,7 @@ test "config surface exports stable defaults" {
     const config = NodeConfig{
         .network_id = try types.NetworkId.init("devnet"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', '0', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', '0', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = types.VineAddress.init(.{ 10, 42, 0, 1 }),
             .prefix_len = 24,
         },
@@ -49,13 +49,13 @@ test "config surface exports stable defaults" {
 }
 
 test "node config captures allowlist bootstrap peers and policy toggles" {
-    const peer = types.PeerId.init(.{0x42} ** types.peer_id_len);
+    const peer = types.PeerId.init(@splat(0x42));
     const config = NodeConfig{
-        .identity = .{ .inline_seed = [_]u8{7} ** 32 },
+        .identity = .{ .inline_seed = @splat(7) },
         .local_peer_id = peer,
         .network_id = try types.NetworkId.init("prod"),
         .tun = .{
-            .ifname = [_]u8{ 'v', 'n', '1', 0 } ++ ([_]u8{0} ** 12),
+            .ifname = [_]u8{ 'v', 'n', '1', 0 } ++ @as([12]u8, @splat(0)),
             .local_address = types.VineAddress.init(.{ 10, 50, 0, 1 }),
             .prefix_len = 24,
             .mtu = 1300,
