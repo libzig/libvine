@@ -1,6 +1,6 @@
 .{
     .name = .libvine,
-    .version = "0.0.2",
+    .version = "0.0.3",
     .dependencies = .{
         .libself = .{
             .url = "git+https://github.com/libzig/libself?ref=0.0.3#7df0a71ea5de3182a3d90caf4f372d6722b02cd6",
@@ -11,8 +11,8 @@
             .hash = "libmesh-0.0.3-kqKet4ngBQA3J5IB8ul5pYlDzcYymEBOdIwwZMbaXwsA",
         },
         .libdice = .{
-            .url = "git+https://github.com/libzig/libdice?ref=0.0.4#469dad9c187e3101135d5747d50d167342996ff2",
-            .hash = "libdice-0.0.4-Axd3j206CgDheUJ24hUe_8-cAK-AbHkL-4-6xfdh66Uj",
+            .url = "git+https://github.com/libzig/libdice?ref=0.0.5#2d8226d73248f584a6086abee91b05bc366e7a63",
+            .hash = "libdice-0.0.5-Axd3j4VPCgDG2UTjHJEuEhMglKspGs9iOP-u-rw_GzGR",
         },
         .libfast = .{
             .url = "git+https://github.com/libzig/libfast?ref=0.0.18#a21fe1e1266f24fae7de199021e0e1815918ebcc",
